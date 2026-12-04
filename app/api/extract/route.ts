@@ -9,6 +9,7 @@
 
 import { extractProfile } from '@/lib/extract';
 import { deriveYears } from '@/lib/derive';
+import { loadJobs } from '@/lib/jobs';
 
 export const runtime = 'nodejs';
 
@@ -53,7 +54,18 @@ export async function POST(req: Request) {
     // what day it is.
     const derived = deriveYears(profile as never);
 
-    return Response.json({ ...profile, ...derived, _meta: { cached, ms, file: cv.name, usage } });
+    // The jobs go to the browser WITH the profile, and matching happens there.
+    //
+    // Extraction has to be server-side because the API key must not leave it.
+    // Matching is the opposite case: a pure function over data, no secrets, no
+    // I/O. Sending the jobs once means a correction in the review step re-ranks
+    // instantly instead of waiting on a round trip -- which is what makes it feel
+    // like reviewing rather than resubmitting a form.
+    return Response.json({
+      profile: { ...profile, ...derived },
+      jobs: loadJobs(),
+      _meta: { cached, ms, file: cv.name, usage },
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error('[extract]', message);

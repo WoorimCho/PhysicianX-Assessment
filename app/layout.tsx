@@ -7,6 +7,8 @@
 // Every App Router app needs exactly one root layout, and it is the only place
 // <html> and <body> are rendered.
 
+import './globals.css';
+
 export const metadata = {
   title: 'CV to profile',
   description: 'Upload a physician CV, review what was extracted, see matching jobs',
@@ -26,16 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         mismatches inside any child still report normally, so this is not a way of
         hiding a real bug -- which is exactly why it goes on <body> and nowhere else.
       */}
-      <body
-        suppressHydrationWarning
-        style={{
-          fontFamily: 'system-ui, -apple-system, sans-serif',
-          maxWidth: 760,
-          margin: '2rem auto',
-          padding: '0 1rem',
-          lineHeight: 1.5,
-        }}
-      >
+      <body suppressHydrationWarning>
         {children}
       </body>
     </html>

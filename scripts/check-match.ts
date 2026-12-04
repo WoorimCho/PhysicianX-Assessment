@@ -36,18 +36,22 @@ for (const { data } of cached) {
   );
 
   const matches = matchJobs(profile, jobs);
-  const counts = { yes: 0, unknown: 0, no: 0 };
+  const counts = { yes: 0, obtainable: 0, unknown: 0, no: 0 };
   for (const m of matches) counts[m.eligible]++;
-  console.log(`\n${counts.yes} eligible · ${counts.unknown} needs a question answered · ${counts.no} not eligible\n`);
+  console.log(
+    `\n${counts.yes} eligible now · ${counts.obtainable} within reach · ` +
+      `${counts.unknown} needs a question answered · ${counts.no} not eligible\n`,
+  );
 
   for (const m of matches) {
-    const mark = { yes: ' OK ', unknown: ' ?? ', no: ' -- ' }[m.eligible];
+    const mark = { yes: ' OK ', obtainable: 'NEAR', unknown: ' ?? ', no: ' -- ' }[m.eligible];
     console.log(`[${mark}] ${String(m.score).padStart(3)}%  ${m.job.id}  ${m.job.title} (${m.job.location.state})`);
 
     // Only print the gates that are doing work. A pass needs no explanation.
     for (const g of m.gates) {
       if (g.outcome === 'pass') continue;
-      console.log(`           ${g.outcome.toUpperCase().padEnd(8)} ${g.reason}`);
+      console.log(`           ${g.outcome.toUpperCase().padEnd(10)} ${g.reason}`);
+      if (g.remedy) console.log(`                      -> ${g.remedy}`);
     }
     if (m.eligible !== 'no') for (const r of m.scoreReasons) console.log(`           fit      ${r}`);
   }

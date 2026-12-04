@@ -1,0 +1,83 @@
+:root {
+  --ink: #16181d;
+  --muted: #5c6370;
+  --line: #e2e5ea;
+  --bg: #fff;
+  --card: #fafbfc;
+
+  /* One colour per status, used everywhere that status appears. A physician
+     should learn the palette once, not per screen. */
+  --extracted: #3f7d58;
+  --inferred: #2f6fb0;
+  --ambiguous: #b07818;
+  --disclaimed: #b4531f;
+  --missing: #6b7280;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  max-width: 940px;
+  margin: 2rem auto 5rem;
+  padding: 0 1.25rem;
+  line-height: 1.55;
+}
+
+h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+h2 { font-size: 1.15rem; margin: 2rem 0 .25rem; }
+h3 { font-size: .95rem; margin: 0; }
+.sub { color: var(--muted); margin: 0 0 1.5rem; font-size: .95rem; }
+
+button { font: inherit; padding: .4rem .9rem; border: 1px solid var(--line);
+         background: #fff; border-radius: 6px; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+input[type="text"] { font: inherit; padding: .35rem .5rem; border: 1px solid var(--line);
+                     border-radius: 5px; width: 100%; }
+
+.card { border: 1px solid var(--line); border-radius: 8px; padding: .85rem 1rem;
+        margin-bottom: .6rem; background: var(--card); }
+
+.row { display: flex; gap: .75rem; align-items: baseline; flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; }
+.right { margin-left: auto; }
+
+.label { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em;
+         color: var(--muted); }
+.value { font-weight: 600; }
+.note { font-size: .9rem; color: var(--muted); margin-top: .35rem; }
+
+/* The verbatim CV line. Showing where a value came from builds more trust than
+   a confidence percentage does, so it is always visible, never behind a click. */
+.evidence { font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: .82rem; color: var(--muted); margin-top: .35rem;
+            padding-left: .6rem; border-left: 2px solid var(--line); }
+
+.badge { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em;
+         font-weight: 700; padding: .12rem .45rem; border-radius: 4px;
+         border: 1px solid currentColor; white-space: nowrap; }
+.s-extracted  { color: var(--extracted); }
+.s-inferred   { color: var(--inferred); }
+.s-ambiguous  { color: var(--ambiguous); }
+.s-disclaimed { color: var(--disclaimed); }
+.s-missing    { color: var(--missing); }
+
+.banner { border: 1px solid; border-radius: 8px; padding: .85rem 1rem; margin-top: 1rem; }
+.banner.error { border-color: #b4231f; }
+.banner.notcv { border-color: var(--ambiguous); }
+
+.gate { font-size: .88rem; margin-top: .3rem; }
+.gate .g-fail       { color: var(--disclaimed); font-weight: 600; }
+.gate .g-obtainable { color: var(--inferred); font-weight: 600; }
+.gate .g-unknown    { color: var(--ambiguous); font-weight: 600; }
+.gate .g-depends    { color: var(--ambiguous); font-weight: 600; }
+.remedy { font-size: .85rem; color: var(--muted); margin-left: 1rem; }
+
+.score { font-variant-numeric: tabular-nums; font-weight: 700; }
+.dim { opacity: .6; }
+.meta { font-size: .8rem; color: var(--muted); margin-top: 2rem;
+        border-top: 1px solid var(--line); padding-top: .6rem; }

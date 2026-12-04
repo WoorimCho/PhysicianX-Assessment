@@ -50,7 +50,26 @@ export type Job = {
 // residency counts, and Montes Vega reads as 3.3 years post-training or 6.9
 // including it. On a 5-year posting those give opposite answers. Picking one
 // silently is the failure; naming the fork is the feature.
-export type GateOutcome = 'pass' | 'fail' | 'unknown' | 'depends';
+// 'obtainable' came out of running this against real data. Montes Vega holds a
+// NJ licence and NOT ONE of the twelve jobs requires NJ, so a flat pass/fail
+// licence gate made him eligible for zero of them -- which is true, and useless,
+// and would be true for almost any physician, since nobody is licensed in fifty
+// states.
+//
+// But job-004 asks for board ELIGIBLE (he is), sponsors a J-1 waiver (he needs
+// one), wants zero years and is Internal Medicine. The ONLY thing between him and
+// it is a Florida licence.
+//
+// So: BARRIERS DIFFER BY WHO CAN REMOVE THEM.
+//   licence      -> the physician can, in months. Routine.
+//   visa         -> ONLY the employer can. If they will not, nothing changes it.
+//   board, years -> the physician can, but on a scale of years, not months.
+//
+// A to-do and a wall must not render the same way. Only the licence gate returns
+// 'obtainable': board certification is arguably the same shape but sits on an exam
+// cycle that can be a year out, and calling that "obtainable" would make almost
+// everything obtainable and the distinction would stop meaning anything.
+export type GateOutcome = 'pass' | 'fail' | 'unknown' | 'depends' | 'obtainable';
 
 export type GateResult = {
   gate: 'licence' | 'board' | 'visa' | 'experience' | 'training';
@@ -59,11 +78,13 @@ export type GateResult = {
   reason: string;
   /** Set when the failure has an expiry rather than being permanent. */
   blockedUntil?: string;
+  /** What the physician could actually do about it. Only for 'obtainable'. */
+  remedy?: string;
 };
 
 export type JobMatch = {
   job: Job;
-  eligible: 'yes' | 'no' | 'unknown';
+  eligible: 'yes' | 'obtainable' | 'unknown' | 'no';
   gates: GateResult[];
   /** 0-100 fit, only meaningful once eligibility is settled. */
   score: number;
@@ -158,19 +179,24 @@ function licenceGate(p: Profile, job: Job): GateResult {
   if (appliedFor) {
     return {
       gate: 'licence',
-      outcome: 'fail',
+      outcome: 'obtainable',
       reason: `Your ${appliedFor} licence is pending, not yet active. This post needs it active.`,
+      remedy: `You have already applied. This opens up when ${appliedFor} grants it.`,
       blockedUntil: 'your application is granted',
     };
   }
 
   return {
     gate: 'licence',
-    outcome: 'fail',
+    outcome: 'obtainable',
     reason:
       `Needs an active ${job.requiredLicenses.join(' or ')} licence. ` +
       `You hold ${active.length ? active.join(', ') : 'none active'}` +
       `${pending.length ? ` (${pending.join(', ')} pending)` : ''}.`,
+    remedy:
+      `US licensure is state by state, so this is something you can do rather than ` +
+      `something the employer decides. Applying in ${job.requiredLicenses[0]} ` +
+      `typically takes a few months.`,
   };
 }
 
@@ -330,13 +356,20 @@ export function matchJobs(profile: Profile, jobs: Job[]): JobMatch[] {
       ].filter((g): g is GateResult => g !== null);
 
       const failed = gates.some((g) => g.outcome === 'fail');
+      const obtainable = gates.some((g) => g.outcome === 'obtainable');
       const unsure = gates.some((g) => g.outcome === 'unknown' || g.outcome === 'depends');
 
       const { score: s, reasons } = score(profile, job);
 
       return {
         job,
-        eligible: failed ? ('no' as const) : unsure ? ('unknown' as const) : ('yes' as const),
+        eligible: failed
+          ? ('no' as const)
+          : obtainable
+            ? ('obtainable' as const)
+            : unsure
+              ? ('unknown' as const)
+              : ('yes' as const),
         gates,
         score: s,
         scoreReasons: reasons,
@@ -346,7 +379,7 @@ export function matchJobs(profile: Profile, jobs: Job[]): JobMatch[] {
       // Eligible first, then the ones we are unsure about, then the rest.
       // Within each band, by fit. A physician should never have to scroll past
       // ten jobs they cannot take to find one they can.
-      const rank = { yes: 0, unknown: 1, no: 2 };
+      const rank = { yes: 0, obtainable: 1, unknown: 2, no: 3 };
       return rank[a.eligible] - rank[b.eligible] || b.score - a.score;
     });
 }
