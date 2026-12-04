@@ -1,0 +1,317 @@
+{
+  "description": "12 synthetic physician job postings for the PhysicianX CV to Profile take-home assessment. Every employer, address, and contact is fictional. Do not treat these as real openings.",
+  "jobs": [
+    {
+      "id": "job-001",
+      "title": "Noninvasive Cardiologist",
+      "specialty": "Cardiology",
+      "subspecialty": "Noninvasive Cardiology",
+      "employmentType": "full_time",
+      "organization": "Hudson River Heart Institute",
+      "location": {
+        "city": "New York",
+        "state": "NY",
+        "country": "US"
+      },
+      "requiredLicenses": ["NY"],
+      "boardRequirement": "certified",
+      "visaSponsorship": {
+        "h1b": false,
+        "j1Waiver": false,
+        "tn": false
+      },
+      "minYearsExperience": 3,
+      "preferredSkills": ["transthoracic echocardiography", "transesophageal echocardiography", "stress testing"],
+      "preferredProcedures": ["transthoracic echo", "transesophageal echo", "cardioversion"],
+      "preferredLanguages": [],
+      "description": "Full-time noninvasive cardiology position in a fictional Manhattan heart institute. Candidates must hold an active New York license and be board certified in cardiovascular disease. Advanced echo skills are strongly preferred. This role does not sponsor visas.",
+      "contactEmail": "recruiting.hrhi@example.com"
+    },
+    {
+      "id": "job-002",
+      "title": "Interventional Cardiologist",
+      "specialty": "Cardiology",
+      "subspecialty": "Interventional Cardiology",
+      "employmentType": "full_time",
+      "organization": "Charles River Medical Group",
+      "location": {
+        "city": "Boston",
+        "state": "MA",
+        "country": "US"
+      },
+      "requiredLicenses": ["MA"],
+      "boardRequirement": "certified",
+      "visaSponsorship": {
+        "h1b": true,
+        "j1Waiver": false,
+        "tn": true
+      },
+      "minYearsExperience": 2,
+      "preferredSkills": ["PCI", "diagnostic catheterization", "structural heart"],
+      "preferredProcedures": ["PCI", "diagnostic cardiac catheterization", "intra-aortic balloon pump"],
+      "preferredLanguages": [],
+      "description": "Interventional cardiology opening at a fictional Boston group. Board certification in interventional cardiology and a Massachusetts license are required. H-1B and TN sponsorship are available. This is not a J-1 waiver site.",
+      "contactEmail": "physicians.crmg@example.com"
+    },
+    {
+      "id": "job-003",
+      "title": "General Cardiologist",
+      "specialty": "Cardiology",
+      "subspecialty": null,
+      "employmentType": "full_time",
+      "organization": "Winooski Valley Regional Hospital",
+      "location": {
+        "city": "Burlington",
+        "state": "VT",
+        "country": "US"
+      },
+      "requiredLicenses": ["VT"],
+      "boardRequirement": "eligible",
+      "visaSponsorship": {
+        "h1b": true,
+        "j1Waiver": false,
+        "tn": true
+      },
+      "minYearsExperience": 2,
+      "preferredSkills": ["general cardiology", "echocardiography", "outpatient clinic"],
+      "preferredProcedures": ["transthoracic echo", "stress echo"],
+      "preferredLanguages": ["French"],
+      "description": "Community cardiology role at a fictional regional hospital in Burlington, Vermont. Board eligible or certified candidates are welcome. French language skills are a plus for the local patient mix. The hospital can sponsor H-1B and TN status.",
+      "contactEmail": "careers.wvrh@example.com"
+    },
+    {
+      "id": "job-004",
+      "title": "Internal Medicine Hospitalist",
+      "specialty": "Internal Medicine",
+      "subspecialty": "Hospital Medicine",
+      "employmentType": "full_time",
+      "organization": "Pine Coast Health",
+      "location": {
+        "city": "Jacksonville",
+        "state": "FL",
+        "country": "US"
+      },
+      "requiredLicenses": ["FL"],
+      "boardRequirement": "eligible",
+      "visaSponsorship": {
+        "h1b": true,
+        "j1Waiver": true,
+        "tn": true
+      },
+      "minYearsExperience": 0,
+      "preferredSkills": ["inpatient medicine", "vent management", "central lines"],
+      "preferredProcedures": ["central venous catheter", "paracentesis", "thoracentesis", "lumbar puncture"],
+      "preferredLanguages": ["Spanish"],
+      "description": "Hospitalist position at a fictional Jacksonville health system. New graduates and board eligible internists are welcome. This is a Conrad 30 J-1 waiver site and H-1B sponsorship is also available. Spanish is helpful but not required. A Florida license or eligibility to obtain one is required.",
+      "contactEmail": "hospitalist.pch@example.com"
+    },
+    {
+      "id": "job-005",
+      "title": "Internal Medicine Hospitalist",
+      "specialty": "Internal Medicine",
+      "subspecialty": "Hospital Medicine",
+      "employmentType": "full_time",
+      "organization": "Barton Ridge Medical Group",
+      "location": {
+        "city": "Austin",
+        "state": "TX",
+        "country": "US"
+      },
+      "requiredLicenses": ["TX"],
+      "boardRequirement": "certified",
+      "visaSponsorship": {
+        "h1b": false,
+        "j1Waiver": false,
+        "tn": false
+      },
+      "minYearsExperience": 3,
+      "preferredSkills": ["inpatient medicine", "quality improvement"],
+      "preferredProcedures": ["central venous catheter", "arterial line"],
+      "preferredLanguages": ["Spanish"],
+      "description": "Experienced hospitalist role with a fictional Austin group. Candidates must be board certified and already authorized to work in the United States. No visa sponsorship is offered. Spanish proficiency is preferred. Three or more years of attending experience required.",
+      "contactEmail": "talent.brmg@example.com"
+    },
+    {
+      "id": "job-006",
+      "title": "Outpatient Internist",
+      "specialty": "Internal Medicine",
+      "subspecialty": null,
+      "employmentType": "full_time",
+      "organization": "Seacliff Avenue Medical",
+      "location": {
+        "city": "San Francisco",
+        "state": "CA",
+        "country": "US"
+      },
+      "requiredLicenses": ["CA"],
+      "boardRequirement": "certified",
+      "visaSponsorship": {
+        "h1b": false,
+        "j1Waiver": false,
+        "tn": false
+      },
+      "minYearsExperience": 5,
+      "preferredSkills": ["ambulatory medicine", "chronic disease management", "primary care"],
+      "preferredProcedures": [],
+      "preferredLanguages": ["Mandarin", "Spanish"],
+      "description": "Clinic-based internal medicine position at a fictional San Francisco practice. An active California license, board certification, and at least five years of attending experience are required. No visa sponsorship. No hospital call.",
+      "contactEmail": "practice.sam@example.com"
+    },
+    {
+      "id": "job-007",
+      "title": "Emergency Physician",
+      "specialty": "Emergency Medicine",
+      "subspecialty": null,
+      "employmentType": "full_time",
+      "organization": "Metro Lakefront Medical Center",
+      "location": {
+        "city": "Chicago",
+        "state": "IL",
+        "country": "US"
+      },
+      "requiredLicenses": ["IL"],
+      "boardRequirement": "eligible",
+      "visaSponsorship": {
+        "h1b": false,
+        "j1Waiver": false,
+        "tn": false
+      },
+      "minYearsExperience": 0,
+      "preferredSkills": ["trauma", "airway management", "bedside ultrasound"],
+      "preferredProcedures": ["endotracheal intubation", "FAST exam", "central venous catheter"],
+      "preferredLanguages": [],
+      "description": "Emergency medicine attending role at a fictional Chicago medical center. Graduating residents who will be board eligible are welcome. An Illinois license is required. This employer does not sponsor visas. Trauma and bedside ultrasound experience are preferred.",
+      "contactEmail": "em.jobs.mlmc@example.com"
+    },
+    {
+      "id": "job-008",
+      "title": "Emergency Physician",
+      "specialty": "Emergency Medicine",
+      "subspecialty": null,
+      "employmentType": "full_time",
+      "organization": "Cobscook Bay Community Hospital",
+      "location": {
+        "city": "Machias",
+        "state": "ME",
+        "country": "US"
+      },
+      "requiredLicenses": ["ME"],
+      "boardRequirement": "eligible",
+      "visaSponsorship": {
+        "h1b": true,
+        "j1Waiver": true,
+        "tn": true
+      },
+      "minYearsExperience": 0,
+      "preferredSkills": ["rural emergency medicine", "ultrasound", "airway management"],
+      "preferredProcedures": ["endotracheal intubation", "bedside ultrasound", "procedural sedation"],
+      "preferredLanguages": [],
+      "description": "Rural emergency medicine opening at a fictional community hospital in Machias, Maine. New graduates are encouraged to apply. J-1 waiver, H-1B, and TN sponsorship are available. Board eligible or certified. Ultrasound skills are a plus.",
+      "contactEmail": "recruiting.cbch@example.com"
+    },
+    {
+      "id": "job-009",
+      "title": "Cardiology Locum Tenens",
+      "specialty": "Cardiology",
+      "subspecialty": "Noninvasive Cardiology",
+      "employmentType": "locum_tenens",
+      "organization": "High Peaks General Hospital",
+      "location": {
+        "city": "Plattsburgh",
+        "state": "NY",
+        "country": "US"
+      },
+      "requiredLicenses": ["NY"],
+      "boardRequirement": "certified",
+      "visaSponsorship": {
+        "h1b": false,
+        "j1Waiver": false,
+        "tn": false
+      },
+      "minYearsExperience": 2,
+      "preferredSkills": ["echocardiography", "inpatient consults", "outpatient clinic"],
+      "preferredProcedures": ["transthoracic echo", "stress testing"],
+      "preferredLanguages": ["French"],
+      "description": "Short-term noninvasive cardiology locum coverage at a fictional hospital in Plattsburgh, New York. An active New York license and board certification are required. Locum assignments cannot be used to start a visa sponsorship. French is helpful for some patients in the region.",
+      "contactEmail": "locums.hpgh@example.com"
+    },
+    {
+      "id": "job-010",
+      "title": "Academic Hospitalist",
+      "specialty": "Internal Medicine",
+      "subspecialty": "Hospital Medicine",
+      "employmentType": "full_time",
+      "organization": "Kensington Academic Medical Center",
+      "location": {
+        "city": "Ann Arbor",
+        "state": "MI",
+        "country": "US"
+      },
+      "requiredLicenses": ["MI"],
+      "boardRequirement": "certified",
+      "visaSponsorship": {
+        "h1b": true,
+        "j1Waiver": true,
+        "tn": true
+      },
+      "minYearsExperience": 1,
+      "preferredSkills": ["teaching", "inpatient medicine", "quality improvement"],
+      "preferredProcedures": ["central venous catheter", "thoracentesis", "paracentesis"],
+      "preferredLanguages": [],
+      "description": "Academic hospitalist position at a fictional medical center in Ann Arbor. Board certification is preferred. Teaching of residents is part of the role. J-1 waiver and H-1B sponsorship are available. At least one year of attending experience is preferred.",
+      "contactEmail": "faculty.kamc@example.com"
+    },
+    {
+      "id": "job-011",
+      "title": "Intensivist",
+      "specialty": "Internal Medicine",
+      "subspecialty": "Critical Care Medicine",
+      "employmentType": "full_time",
+      "organization": "Desert Basin Medical Center",
+      "location": {
+        "city": "Phoenix",
+        "state": "AZ",
+        "country": "US"
+      },
+      "requiredLicenses": ["AZ"],
+      "boardRequirement": "certified",
+      "visaSponsorship": {
+        "h1b": true,
+        "j1Waiver": false,
+        "tn": true
+      },
+      "minYearsExperience": 2,
+      "preferredSkills": ["critical care", "ventilator management", "shock"],
+      "preferredProcedures": ["central venous catheter", "arterial line", "intubation", "bronchoscopy"],
+      "preferredLanguages": [],
+      "description": "ICU attending role at a fictional Phoenix medical center. Critical care fellowship training and board certification in critical care (or equivalent) are required. H-1B and TN sponsorship are available. This is not a J-1 waiver position. Two or more years of attending ICU experience preferred.",
+      "contactEmail": "criticalcare.dbmc@example.com"
+    },
+    {
+      "id": "job-012",
+      "title": "Emergency Physician",
+      "specialty": "Emergency Medicine",
+      "subspecialty": null,
+      "employmentType": "full_time",
+      "organization": "Willamette Bridge Emergency Physicians",
+      "location": {
+        "city": "Portland",
+        "state": "OR",
+        "country": "US"
+      },
+      "requiredLicenses": ["OR"],
+      "boardRequirement": "certified",
+      "visaSponsorship": {
+        "h1b": false,
+        "j1Waiver": false,
+        "tn": false
+      },
+      "minYearsExperience": 2,
+      "preferredSkills": ["emergency medicine", "trauma", "teaching"],
+      "preferredProcedures": ["endotracheal intubation", "procedural sedation"],
+      "preferredLanguages": [],
+      "description": "Emergency medicine attending role with a fictional Portland group. Board certification (not only eligibility) and at least two years of attending experience are required. An Oregon license is required. No visa sponsorship.",
+      "contactEmail": "staffing.wbep@example.com"
+    }
+  ]
+}

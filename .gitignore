@@ -1,0 +1,21 @@
+# secrets — this file exists before the first commit, deliberately
+.env
+.env.local
+*.key
+
+# node
+node_modules/
+.next/
+out/
+dist/
+
+# os
+.DS_Store
+__MACOSX/
+Thumbs.db
+
+# scratch
+*.log
+
+# cached LLM responses -- free tier is 20 req/day, do not refetch
+.cache/
