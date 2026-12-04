@@ -117,7 +117,11 @@ export const WEIGHTS = {
 } as const;
 
 // ---------------------------------------------------------------- profile access
-type Field<T> = { value: T | null; status?: string; evidence?: string; note?: string };
+// Field<T> comes from lib/profile.ts, the one place the shape is defined. The
+// status is loosened to string here only because the model's reply is parsed
+// JSON and has not been validated into the union yet.
+import type { Field as StrictField } from './profile';
+type Field<T> = Omit<StrictField<T>, 'status'> & { status?: string };
 
 type Profile = {
   specialty?: Field<string>;

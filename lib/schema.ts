@@ -10,7 +10,7 @@
 //    explained "through 2024", off by 2.3 years on a hard gate, because it does
 //    not know what day it is.
 
-/** Wraps a value with how we came to believe it. Mirrors Field<T> in profile.ts. */
+/** Wraps a value with how we came to believe it. This is Field<T> from lib/profile.ts, expressed as JSON Schema so the model is held to the same shape the app's types declare. */
 const field = (value: object, description: string) => ({
   type: 'object',
   description,

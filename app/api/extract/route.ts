@@ -13,7 +13,27 @@ import { loadJobs } from '@/lib/jobs';
 
 export const runtime = 'nodejs';
 
-// One call can take a while. 690 seconds was observed once under load.
+// THIS NUMBER IS A LIE AND IT IS LEFT HERE DELIBERATELY.
+//
+// Measured extractions: 85s, 212s, 239s, 480s, 618s. Four of five exceed 120.
+// `next dev` ignores maxDuration, which is the only reason this has ever worked.
+//
+// So the app CANNOT BE DEPLOYED as it stands. Raising the number does not fix it
+// either: hosts cap it well below ten minutes, and a browser holding an open
+// connection for that long is not a product whatever the server allows.
+//
+// Two things follow, and both are about scale rather than this one route:
+//
+//   1. Extraction has to stop blocking. Accept the upload, return immediately,
+//      do the work in a queue, tell the physician when the profile is ready.
+//      That is the fix, and I ran out of time for it.
+//
+//   2. The response cache is a DIRECTORY ON ONE MACHINE. Fine for one process,
+//      meaningless across several: each instance would miss, re-extract, and
+//      re-pay. Shared state belongs in shared storage.
+//
+// Left at a realistic ceiling rather than a fictional one, because a comment
+// naming the contradiction is more use than a number that hides it.
 export const maxDuration = 120;
 
 export async function POST(req: Request) {
