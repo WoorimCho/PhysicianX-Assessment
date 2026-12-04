@@ -19,6 +19,22 @@ const API_VERSION = 'v1beta';
 
 const CACHE_DIR = '.cache';
 
+// THE CACHE HOLDS PERSONAL DATA, AND THAT IS NOT OBVIOUS FROM ITS NAME.
+//
+// Each file is a complete physician profile: name, email, phone, where they live,
+// their licences and their IMMIGRATION STATUS. In plaintext, on disk, keyed by a
+// hash of their CV. It exists because the free tier allows 20 requests a day, and
+// I added it for quota reasons without asking what it was storing.
+//
+// Two things follow. Entries expire, so a profile is not kept indefinitely because
+// nobody thought about it. And `npm run cache:clear` exists, because "delete my
+// data" should be a command, not an archaeology exercise.
+//
+// NEITHER IS THE PRODUCTION ANSWER. In production a profile belongs in the
+// physician's own record, encrypted at rest, deleted when they ask. A content-hash
+// cache on a shared disk is a development convenience and should never outlive one.
+const CACHE_TTL_DAYS = Number(process.env.CACHE_TTL_DAYS ?? 7);
+
 // Unset by default, which means the model's own default: 'medium' for 3.8-flash.
 // Set GEMINI_THINKING_LEVEL=low in .env to trade reasoning for speed.
 //
@@ -107,7 +123,11 @@ export async function extractProfile(pdf: Buffer): Promise<ExtractResult> {
   const path = `${CACHE_DIR}/${cacheKey(pdf)}.json`;
 
   if (fs.existsSync(path)) {
-    return { profile: JSON.parse(fs.readFileSync(path, 'utf8')), cached: true, ms: Date.now() - t0 };
+    const ageDays = (Date.now() - fs.statSync(path).mtimeMs) / 86_400_000;
+    if (ageDays <= CACHE_TTL_DAYS) {
+      return { profile: JSON.parse(fs.readFileSync(path, 'utf8')), cached: true, ms: Date.now() - t0 };
+    }
+    console.log(`[cache] ${path} is ${ageDays.toFixed(1)} days old, past the ${CACHE_TTL_DAYS}-day limit. Re-extracting.`);
   }
 
   // Next.js loads .env itself, so there is no loadEnv() here. The spike needed

@@ -24,6 +24,18 @@ export async function POST(req: Request) {
     return Response.json({ error: 'No file uploaded under the field name "cv".' }, { status: 400 });
   }
 
+  // Size check BEFORE reading the body. arrayBuffer() pulls the whole upload into
+  // memory, so without this a single large file is a denial of service and a
+  // handful of them is an outage. A physician CV is a few hundred KB; 10MB is
+  // already generous. Gemini's own ceiling is 50MB.
+  const MAX_BYTES = 10 * 1024 * 1024;
+  if (cv.size > MAX_BYTES) {
+    return Response.json(
+      { error: `That file is ${(cv.size / 1024 / 1024).toFixed(1)}MB. The limit is 10MB.` },
+      { status: 413 },
+    );
+  }
+
   const bytes = Buffer.from(await cv.arrayBuffer());
 
   // Check magic bytes, not the Content-Type header. The browser reports type from

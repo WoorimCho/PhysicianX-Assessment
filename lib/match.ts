@@ -16,6 +16,7 @@
 // here is what changes in June 2027", which is a product.
 
 import type { DerivedYears } from './derive';
+import { parsePartialDate } from './dates';
 
 // ---------------------------------------------------------------- job shape
 export type Job = {
@@ -79,7 +80,7 @@ export type Job = {
 export type GateOutcome = 'pass' | 'fail' | 'unknown' | 'depends' | 'obtainable' | 'later';
 
 export type GateResult = {
-  gate: 'licence' | 'board' | 'visa' | 'experience' | 'training';
+  gate: 'specialty' | 'licence' | 'board' | 'visa' | 'experience' | 'training';
   outcome: GateOutcome;
   /** A whole sentence a physician can read. This IS the "plain reason". */
   reason: string;
@@ -100,14 +101,17 @@ export type JobMatch = {
 
 // ---------------------------------------------------------------- weights
 //
-// A judgment call, stated in one place so it can be argued with. Specialty
-// dominates because it is the strongest single signal of fit; skills and
-// procedures are the substance of the job; location and language are real
-// preferences but do not make someone a different doctor.
+// A judgment call, stated in one place so it can be argued with.
+//
+// Specialty USED to be the heaviest score. It is now a hard gate instead, so
+// scoring it as well would count it twice. Once eligibility is settled, fit is
+// about what this physician actually does day to day -- which is skills and
+// procedures. Subspecialty stays scored because it is a matter of emphasis
+// rather than qualification: a general cardiologist can take a noninvasive post.
 export const WEIGHTS = {
-  specialty: 35,
-  skills: 25,
-  procedures: 20,
+  subspecialty: 20,
+  skills: 35,
+  procedures: 25,
   location: 12,
   languages: 8,
 } as const;
@@ -159,6 +163,34 @@ function claimOverlap(
 }
 
 // ---------------------------------------------------------------- gates
+/**
+ * SPECIALTY IS A GATE, NOT A SCORE.
+ *
+ * This was a scoring weight until an Emergency Medicine resident came back
+ * "eligible, on a known date" for Interventional Cardiologist at 0% fit. A date
+ * does not make an emergency physician a cardiologist. Specialty training is the
+ * hardest barrier in this whole set -- years of fellowship, not months of
+ * paperwork -- so it belongs with the licences and the visas.
+ *
+ * Subspecialty stays in the score. A general cardiologist can take a noninvasive
+ * cardiology post; that is emphasis, not qualification.
+ */
+function specialtyGate(p: Profile, job: Job): GateResult {
+  const mine = norm(p.specialty?.value ?? '');
+  if (!mine) {
+    return { gate: 'specialty', outcome: 'unknown', reason: `This is a ${job.specialty} post, and no specialty was found on the CV.` };
+  }
+  const theirs = norm(job.specialty);
+  if (mine === theirs || mine.includes(theirs) || theirs.includes(mine)) {
+    return { gate: 'specialty', outcome: 'pass', reason: `${job.specialty} matches your training.` };
+  }
+  return {
+    gate: 'specialty',
+    outcome: 'fail',
+    reason: `This is a ${job.specialty} post and you trained in ${p.specialty?.value}. Specialty training is not something another year fixes.`,
+  };
+}
+
 function licenceGate(p: Profile, job: Job): GateResult {
   const held = p.licenses?.value;
 
@@ -253,8 +285,28 @@ function visaGate(p: Profile, job: Job): GateResult {
 function trainingGate(p: Profile): GateResult | null {
   if (p.inTraining?.value !== true) return null;
   const done = p.trainingCompletionDate?.value;
-  // A date is 'later'. No date at all is 'unknown', because then we genuinely
-  // cannot tell them when -- and asking for it is the most useful thing we can do.
+  // A COMPLETION DATE IN THE PAST IS NOT A BARRIER, IT IS A STALE CV.
+  //
+  // cv-04 lists "Resident Physician ... July 2023 - June 2026" and is being read
+  // in December 2026. The model read the job title and said "still in training";
+  // the dates say otherwise. Blocking someone until a date that has already gone
+  // is worse than not checking, because the sentence is visibly nonsense and
+  // everything after it stops being believed.
+  if (done) {
+    const d = parsePartialDate(done);
+    if (d && new Date(d.year, (d.month ?? 12) - 1, 1) < new Date()) {
+      return {
+        gate: 'training',
+        outcome: 'unknown',
+        reason:
+          `Your CV lists training ending ${done}, which has already passed. If you have ` +
+          `finished, confirm it above and these open up. If you extended, add the new date.`,
+      };
+    }
+  }
+
+  // A date still to come is 'later'. No date at all is 'unknown', because then we
+  // genuinely cannot say when -- and asking is the most useful thing we can do.
   return done
     ? {
         gate: 'training',
@@ -316,23 +368,23 @@ function score(p: Profile, job: Job): { score: number; reasons: string[] } {
   const reasons: string[] = [];
   let total = 0;
 
-  const spec = norm(p.specialty?.value ?? '');
-  if (spec && norm(job.specialty) === spec) {
-    const sub = norm(p.subspecialty?.value ?? '');
-    const jobSub = norm(job.subspecialty ?? '');
+  const sub = norm(p.subspecialty?.value ?? '');
+  const jobSub = norm(job.subspecialty ?? '');
+  if (jobSub) {
     // Containment, not equality. Fortier's CV says "Noninvasive Cardiology /
     // Echocardiography" and job-001 says "Noninvasive Cardiology". Exact string
-    // comparison called those a partial match and docked her half the specialty
-    // weight on the single best-fitting job in the set. CVs write subspecialties
-    // the long way; postings write them the short way.
-    const subMatches = !jobSub || sub === jobSub || sub.includes(jobSub) || jobSub.includes(sub);
-    if (subMatches) {
-      total += WEIGHTS.specialty;
-      reasons.push(`Specialty matches (${job.specialty}).`);
-    } else {
-      total += WEIGHTS.specialty * 0.5;
-      reasons.push(`Specialty matches, but this post is ${job.subspecialty} and your CV says ${p.subspecialty?.value}.`);
+    // comparison called those a partial match and docked her the weight on the
+    // single best-fitting post in the set. CVs write subspecialties the long way;
+    // postings write them the short way.
+    if (sub && (sub === jobSub || sub.includes(jobSub) || jobSub.includes(sub))) {
+      total += WEIGHTS.subspecialty;
+      reasons.push(`Subspecialty matches (${job.subspecialty}).`);
+    } else if (sub) {
+      reasons.push(`This post is ${job.subspecialty}; your CV says ${p.subspecialty?.value}.`);
     }
+  } else {
+    // No subspecialty asked for, so nothing to lose it on.
+    total += WEIGHTS.subspecialty;
   }
 
   const sk = claimOverlap(p.skills?.value, job.preferredSkills);
@@ -374,6 +426,7 @@ export function matchJobs(profile: Profile, jobs: Job[]): JobMatch[] {
   return jobs
     .map((job) => {
       const gates = [
+        specialtyGate(profile, job),
         trainingGate(profile),
         licenceGate(profile, job),
         boardGate(profile, job),
