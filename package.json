@@ -2,16 +2,23 @@
   "name": "physicianx-cv-to-profile",
   "version": "1.0.0",
   "description": "CV to physician profile to job match",
-  "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
   },
-  "keywords": [],
-  "author": "",
   "license": "UNLICENSED",
-  "type": "commonjs",
   "dependencies": {
-    "@google/genai": "^3.7.0"
+    "@google/genai": "^3.7.0",
+    "next": "^16.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "typescript": "^7.0.2"
+  }
 }

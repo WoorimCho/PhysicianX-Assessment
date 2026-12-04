@@ -1,0 +1,352 @@
+// Matching a profile against jobs.json.
+//
+// TWO HALVES, AND THE SPLIT IS THE POINT.
+//
+//   HARD GATES decide whether the physician can lawfully hold the post at all:
+//   licence, board requirement, visa pathway, years of experience, still in
+//   training. These are pass/fail because they encode months of external process
+//   -- licensure boards, specialty boards, immigration -- that no amount of
+//   enthusiasm shortens.
+//
+//   THE SOFT SCORE is about fit: specialty, skills, procedures, language,
+//   location. It moves a percentage; it never decides eligibility.
+//
+// Collapsing both into one number produces "4% match" on every job for a resident,
+// which is accurate and useless. Separating them produces "not eligible yet, and
+// here is what changes in June 2027", which is a product.
+
+import type { DerivedYears } from './derive';
+
+// ---------------------------------------------------------------- job shape
+export type Job = {
+  id: string;
+  title: string;
+  specialty: string;
+  subspecialty: string | null;
+  employmentType: string;
+  organization: string;
+  location: { city: string; state: string; country: string };
+  requiredLicenses: string[];
+  boardRequirement: string;
+  visaSponsorship: { h1b: boolean; j1Waiver: boolean; tn: boolean };
+  minYearsExperience: number;
+  preferredSkills: string[];
+  preferredProcedures: string[];
+  preferredLanguages: string[];
+  description: string;
+  contactEmail: string;
+};
+
+// ---------------------------------------------------------------- outcomes
+//
+// THREE OUTCOMES, NOT TWO -- the same choice as the field statuses and the UI.
+//
+// 'unknown' exists because of cv-03. Brooks has a "Licensure:" heading with
+// nothing under it. Scoring that as a FAIL would reject him for a blank section,
+// which is precisely the mistake this whole design is built to avoid. We do not
+// know, so we say we do not know, and the review step asks him.
+//
+// 'depends' exists because of cv-02. minYearsExperience never says whether
+// residency counts, and Montes Vega reads as 3.3 years post-training or 6.9
+// including it. On a 5-year posting those give opposite answers. Picking one
+// silently is the failure; naming the fork is the feature.
+export type GateOutcome = 'pass' | 'fail' | 'unknown' | 'depends';
+
+export type GateResult = {
+  gate: 'licence' | 'board' | 'visa' | 'experience' | 'training';
+  outcome: GateOutcome;
+  /** A whole sentence a physician can read. This IS the "plain reason". */
+  reason: string;
+  /** Set when the failure has an expiry rather than being permanent. */
+  blockedUntil?: string;
+};
+
+export type JobMatch = {
+  job: Job;
+  eligible: 'yes' | 'no' | 'unknown';
+  gates: GateResult[];
+  /** 0-100 fit, only meaningful once eligibility is settled. */
+  score: number;
+  scoreReasons: string[];
+};
+
+// ---------------------------------------------------------------- weights
+//
+// A judgment call, stated in one place so it can be argued with. Specialty
+// dominates because it is the strongest single signal of fit; skills and
+// procedures are the substance of the job; location and language are real
+// preferences but do not make someone a different doctor.
+export const WEIGHTS = {
+  specialty: 35,
+  skills: 25,
+  procedures: 20,
+  location: 12,
+  languages: 8,
+} as const;
+
+// ---------------------------------------------------------------- profile access
+type Field<T> = { value: T | null; status?: string; evidence?: string; note?: string };
+
+type Profile = {
+  specialty?: Field<string>;
+  subspecialty?: Field<string>;
+  boardStatus?: Field<'certified' | 'eligible' | 'none'>;
+  boardDetail?: Field<string>;
+  licenses?: Field<{ jurisdiction: string; status: string }[]>;
+  workAuthorization?: Field<{ unrestrictedUS: boolean; needs: string }>;
+  inTraining?: Field<boolean>;
+  trainingCompletionDate?: Field<string>;
+  skills?: Field<{ name: string; disclaimed: boolean }[]>;
+  procedures?: Field<{ name: string; disclaimed: boolean }[]>;
+  languages?: Field<string[]>;
+  preferredLocations?: Field<string[]>;
+  yearsIndependentPractice?: DerivedYears;
+  yearsIncludingTraining?: DerivedYears;
+};
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Overlap, ignoring anything the CV disclaimed. */
+function claimOverlap(
+  claims: { name: string; disclaimed: boolean }[] | null | undefined,
+  wanted: string[],
+): { hits: string[]; ignored: string[] } {
+  const hits: string[] = [];
+  const ignored: string[] = [];
+  for (const w of wanted) {
+    const target = norm(w);
+    const found = (claims ?? []).find(
+      (c) => norm(c.name).includes(target) || target.includes(norm(c.name)),
+    );
+    if (!found) continue;
+    // THE SINGLE MOST IMPORTANT LINE IN THIS FILE.
+    // Fortier's CV lists "diagnostic cardiac catheterization (limited, fellowship
+    // exposure only; NOT a current practice focus)". A matcher that scores skill
+    // NAMES puts her in interventional cardiology roles she has explicitly said
+    // she does not practise. A disclaimed claim is not a claim.
+    if (found.disclaimed) ignored.push(w);
+    else hits.push(w);
+  }
+  return { hits, ignored };
+}
+
+// ---------------------------------------------------------------- gates
+function licenceGate(p: Profile, job: Job): GateResult {
+  const held = p.licenses?.value;
+
+  if (!held || held.length === 0) {
+    return {
+      gate: 'licence',
+      outcome: 'unknown',
+      reason:
+        `This post needs an active licence in ${job.requiredLicenses.join(' or ')}. ` +
+        `No licences were found on the CV, which may mean none were listed rather ` +
+        `than none are held. Please confirm.`,
+    };
+  }
+
+  const active = held.filter((l) => l.status === 'active').map((l) => l.jurisdiction);
+  const pending = held.filter((l) => l.status === 'pending').map((l) => l.jurisdiction);
+
+  if (job.requiredLicenses.some((r) => active.includes(r))) {
+    return { gate: 'licence', outcome: 'pass', reason: `You hold an active ${job.requiredLicenses.find((r) => active.includes(r))} licence.` };
+  }
+
+  // Applied for, not yet held. A different fact, and a different sentence --
+  // US licensure is state by state and takes months.
+  const appliedFor = job.requiredLicenses.find((r) => pending.includes(r));
+  if (appliedFor) {
+    return {
+      gate: 'licence',
+      outcome: 'fail',
+      reason: `Your ${appliedFor} licence is pending, not yet active. This post needs it active.`,
+      blockedUntil: 'your application is granted',
+    };
+  }
+
+  return {
+    gate: 'licence',
+    outcome: 'fail',
+    reason:
+      `Needs an active ${job.requiredLicenses.join(' or ')} licence. ` +
+      `You hold ${active.length ? active.join(', ') : 'none active'}` +
+      `${pending.length ? ` (${pending.join(', ')} pending)` : ''}.`,
+  };
+}
+
+function boardGate(p: Profile, job: Job): GateResult {
+  const status = p.boardStatus?.value;
+  const required = job.boardRequirement;
+
+  if (!status) {
+    return { gate: 'board', outcome: 'unknown', reason: `This post requires board ${required}. No board status was found on the CV.` };
+  }
+  // Certified satisfies an 'eligible' requirement. Eligible does not satisfy 'certified'.
+  if (status === 'certified' || required === status || required === 'none') {
+    return { gate: 'board', outcome: 'pass', reason: `Board ${status}, and this post requires ${required}.` };
+  }
+  return {
+    gate: 'board',
+    outcome: 'fail',
+    reason:
+      `This post requires board ${required}. You are board ${status}` +
+      `${p.boardDetail?.value ? ` (${p.boardDetail.value})` : ''}. ` +
+      `Board eligible is not board certified.`,
+  };
+}
+
+function visaGate(p: Profile, job: Job): GateResult {
+  const auth = p.workAuthorization?.value;
+  if (!auth) return { gate: 'visa', outcome: 'unknown', reason: 'No work authorisation found on the CV.' };
+  if (auth.unrestrictedUS || auth.needs === 'none') {
+    return { gate: 'visa', outcome: 'pass', reason: 'You need no sponsorship.' };
+  }
+
+  const key = auth.needs as keyof Job['visaSponsorship'];
+  const sponsored = job.visaSponsorship[key];
+
+  const label: Record<string, string> = { h1b: 'H-1B', j1Waiver: 'a J-1 waiver', tn: 'TN' };
+  const need = label[auth.needs] ?? auth.needs;
+
+  if (sponsored) return { gate: 'visa', outcome: 'pass', reason: `This employer sponsors ${need}.` };
+
+  return {
+    gate: 'visa',
+    outcome: 'fail',
+    reason: `You need ${need}, and this employer does not sponsor it.`,
+  };
+}
+
+function trainingGate(p: Profile): GateResult | null {
+  if (p.inTraining?.value !== true) return null;
+  const done = p.trainingCompletionDate?.value;
+  return {
+    gate: 'training',
+    outcome: 'fail',
+    reason: done
+      ? `You are still in training until ${done}. This is not a permanent barrier, it is a date.`
+      : `You are still in training. Add your expected completion date to see what opens up and when.`,
+    blockedUntil: done ?? undefined,
+  };
+}
+
+function experienceGate(p: Profile, job: Job): GateResult {
+  const need = job.minYearsExperience;
+  if (!need) return { gate: 'experience', outcome: 'pass', reason: 'No minimum experience required.' };
+
+  const indep = p.yearsIndependentPractice?.value ?? null;
+  const incl = p.yearsIncludingTraining?.value ?? null;
+
+  if (indep === null && incl === null) {
+    return { gate: 'experience', outcome: 'unknown', reason: `This post needs ${need} years. No dates on the CV let us work out how long you have been practising.` };
+  }
+
+  const passIndep = indep !== null && indep >= need;
+  const passIncl = incl !== null && incl >= need;
+
+  if (passIndep) return { gate: 'experience', outcome: 'pass', reason: `${indep} years of independent practice, against a ${need}-year minimum.` };
+
+  // THE FORK. This is why two numbers are stored rather than one.
+  if (passIncl) {
+    return {
+      gate: 'experience',
+      outcome: 'depends',
+      reason:
+        `This post asks for ${need} years, and does not say whether residency counts. ` +
+        `Counting training you have ${incl}; counting only independent practice, ${indep}. ` +
+        `Worth asking the employer which they mean.`,
+    };
+  }
+
+  return {
+    gate: 'experience',
+    outcome: 'fail',
+    reason: `This post needs ${need} years. You have ${indep ?? incl} even counting training.`,
+  };
+}
+
+// ---------------------------------------------------------------- scoring
+function score(p: Profile, job: Job): { score: number; reasons: string[] } {
+  const reasons: string[] = [];
+  let total = 0;
+
+  const spec = norm(p.specialty?.value ?? '');
+  if (spec && norm(job.specialty) === spec) {
+    const sub = norm(p.subspecialty?.value ?? '');
+    const jobSub = norm(job.subspecialty ?? '');
+    if (!jobSub || sub === jobSub) {
+      total += WEIGHTS.specialty;
+      reasons.push(`Specialty matches (${job.specialty}).`);
+    } else {
+      total += WEIGHTS.specialty * 0.5;
+      reasons.push(`Specialty matches, but this post is ${job.subspecialty} and your CV says ${p.subspecialty?.value}.`);
+    }
+  }
+
+  const sk = claimOverlap(p.skills?.value, job.preferredSkills);
+  if (job.preferredSkills.length) {
+    total += WEIGHTS.skills * (sk.hits.length / job.preferredSkills.length);
+    if (sk.hits.length) reasons.push(`Skills matched: ${sk.hits.join(', ')}.`);
+    if (sk.ignored.length) {
+      reasons.push(`Not counted, because your CV disclaims them: ${sk.ignored.join(', ')}.`);
+    }
+  }
+
+  const pr = claimOverlap(p.procedures?.value, job.preferredProcedures);
+  if (job.preferredProcedures.length) {
+    total += WEIGHTS.procedures * (pr.hits.length / job.preferredProcedures.length);
+    if (pr.hits.length) reasons.push(`Procedures matched: ${pr.hits.join(', ')}.`);
+    if (pr.ignored.length) {
+      reasons.push(`Not counted, because your CV disclaims them: ${pr.ignored.join(', ')}.`);
+    }
+  }
+
+  const prefs = (p.preferredLocations?.value ?? []).map(norm);
+  if (prefs.length) {
+    const hit = prefs.some((x) => x === norm(job.location.state) || x.includes(norm(job.location.city)) || norm(job.location.state) === x);
+    if (hit) { total += WEIGHTS.location; reasons.push(`${job.location.city}, ${job.location.state} is on your preferred list.`); }
+  }
+
+  if (job.preferredLanguages.length) {
+    const spoken = (p.languages?.value ?? []).map(norm);
+    const hits = job.preferredLanguages.filter((l) => spoken.includes(norm(l)));
+    total += WEIGHTS.languages * (hits.length / job.preferredLanguages.length);
+    if (hits.length) reasons.push(`Speaks ${hits.join(', ')}.`);
+  }
+
+  return { score: Math.round(total), reasons };
+}
+
+// ---------------------------------------------------------------- entry point
+export function matchJobs(profile: Profile, jobs: Job[]): JobMatch[] {
+  return jobs
+    .map((job) => {
+      const gates = [
+        trainingGate(profile),
+        licenceGate(profile, job),
+        boardGate(profile, job),
+        visaGate(profile, job),
+        experienceGate(profile, job),
+      ].filter((g): g is GateResult => g !== null);
+
+      const failed = gates.some((g) => g.outcome === 'fail');
+      const unsure = gates.some((g) => g.outcome === 'unknown' || g.outcome === 'depends');
+
+      const { score: s, reasons } = score(profile, job);
+
+      return {
+        job,
+        eligible: failed ? ('no' as const) : unsure ? ('unknown' as const) : ('yes' as const),
+        gates,
+        score: s,
+        scoreReasons: reasons,
+      };
+    })
+    .sort((a, b) => {
+      // Eligible first, then the ones we are unsure about, then the rest.
+      // Within each band, by fit. A physician should never have to scroll past
+      // ten jobs they cannot take to find one they can.
+      const rank = { yes: 0, unknown: 1, no: 2 };
+      return rank[a.eligible] - rank[b.eligible] || b.score - a.score;
+    });
+}

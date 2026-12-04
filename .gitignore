@@ -19,3 +19,7 @@ Thumbs.db
 
 # cached LLM responses -- free tier is 20 req/day, do not refetch
 .cache/
+
+# next
+next-env.d.ts
+.next/
