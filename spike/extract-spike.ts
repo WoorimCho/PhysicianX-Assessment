@@ -1,5 +1,18 @@
 /**
- * THROWAWAY SPIKE — delete before you build.
+ * THROWAWAY SPIKE. Kept in the repository deliberately, and EXCLUDED FROM THE
+ * TYPECHECK in tsconfig.json.
+ *
+ * It is not application code. It is the lab notebook: it records the three
+ * questions that had to be answered before any of this could be designed, and
+ * what the answers turned out to be. The first commit in this repo is this file,
+ * because de-risking came before building.
+ *
+ * It does not compile against the app's dependencies on purpose. The --text
+ * branch imports pdf-parse, which exists to isolate one variable if native PDF
+ * input had failed. It did not fail, so pdf-parse was never added -- installing
+ * a dependency the app does not use, purely to make a throwaway file typecheck,
+ * is the wrong trade. Run `npm i pdf-parse` if you ever want that branch.
+ *
  *
  * Purpose: answer three unverified questions before Wednesday, in one run.
  *
