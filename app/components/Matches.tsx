@@ -21,6 +21,11 @@ const BANDS = [
     blurb: 'One thing stands in the way, and it is something you can do rather than something the employer decides.',
   },
   {
+    key: 'later',
+    title: 'Not yet, but on a known date',
+    blurb: 'You meet these on every count except one that time settles by itself.',
+  },
+  {
     key: 'unknown',
     title: 'Needs an answer first',
     blurb: 'Something on your CV was missing or could be read two ways. Correcting it above will move these.',
@@ -40,7 +45,13 @@ function Match({ m }: { m: JobMatch }) {
             · {m.job.organization}, {m.job.location.city} {m.job.location.state}
           </span>
         </h3>
-        <span className="score">{m.score}%</span>
+        {/* Labelled, because an unlabelled percentage next to a grouping that does
+            not follow it reads as a sorting bug. It is not a "match" score: it is
+            how well the post suits this physician, which is a different question
+            from whether they can lawfully hold it. */}
+        <span className="score">
+          {m.score}% <span className="dim" style={{ fontWeight: 400 }}>fit</span>
+        </span>
       </div>
 
       {/* The "plain reasons" the brief asks for are not generated prose. A gate
@@ -66,6 +77,11 @@ export default function Matches({ matches }: { matches: JobMatch[] }) {
   return (
     <section>
       <h2>Jobs</h2>
+      <p className="sub">
+        The percentage is how well a post <em>suits</em> you. The grouping is whether you can
+        <em> take</em> it. They are different questions, so a job can fit you well and still be out
+        of reach &mdash; which is worth seeing, because it tells you where effort would pay off.
+      </p>
       {BANDS.map((band) => {
         const inBand = matches.filter((m) => m.eligible === band.key);
         if (inBand.length === 0) return null;

@@ -1,176 +1,149 @@
 # NOTES
 
-> **WORKING DRAFT — the brief says one page max.** Sections marked **[OPEN]** are decisions I have
-> not made yet. Trim hard before submitting: short, concrete answers beat long ones.
+## Approach
 
----
+I read the brief, all three CVs and all twelve jobs before writing code. The thing that changed the
+plan: **the three CVs are not three samples, they are three ways extraction fails.** Fortier hides a
+*disclaimed* skill; Montes Vega is *ambiguous* (board-eligible, three date formats on one page);
+Brooks is *absent* — a `Licensure:` heading with nothing under it. Once I saw that, the review step
+stopped being a form and became the point of the exercise.
 
-## 1. Approach
+I spent time on the clinical domain as well as the code, because the gates encode external process.
+Then I wrote a throwaway spike (`spike/extract-spike.ts`) to settle three unknowns before building:
+does the Interactions API work, does PDF input compose with schema-enforced output (undocumented),
+and **does the model actually use a status field, or mark everything "extracted" and quietly defeat
+the whole review step.** The third is why the spike existed.
 
-I read the brief, all three CVs and all twelve jobs before writing any code.
+## Profile design
 
-The thing that changed my plan: **the three CVs are not three samples, they are three different ways
-extraction fails.** Fortier is clean but hides a *disclaimed* skill — "diagnostic cardiac
-catheterization (limited, fellowship exposure only; not a current practice focus)". Montes Vega is
-*ambiguous* — board-eligible rather than certified, three date formats on one page, "NJ/PA/NY or
-Florida? Open." Brooks is *absent* — a `Licensure:` heading with nothing under it, and still in
-residency until June 2027.
+**Every field exists because a field in `jobs.json` consumes it, or because the physician must
+confirm it.** Medical school, publications and memberships are out — no job field reads them, so
+extracting them means holding more personal data than the product can act on.
 
-Once I saw that, the review step stopped being a form and became the point of the exercise.
+**Each field carries a status, not a confidence score** (`extracted`, `inferred`, `ambiguous`,
+`disclaimed`, `missing`) plus the verbatim line it came from. A single 0–1 number collapses three
+different problems and asks the wrong question: "are you sure?" instead of "your CV disclaims this,
+did you mean to claim it?"
 
-I also spent time on the clinical domain rather than only the code, because the matching gates
-encode external process. That turned up the finding below, which I would not have got from the data
-alone.
+- **`disclaimed` sits on the individual skill**, not the skills block, because Fortier's
+  catheterisation claim sits in a list where everything else is genuine.
+- **Two experience numbers.** `minYearsExperience` never says whether residency counts. The spike
+  showed this is not belt-and-braces: given one years field, the model silently picked a reading
+  instead of flagging the fork.
+- **Identity is separate.** Matching never reads it; analytics never logs it.
 
-**Time split:** planning and research `[X]` of `[Y]` hours. *[fill in]*
+## Inspiration
 
-### What the research found that the data alone did not
+Deterministic-first, from an allergen-substitution system I built: take the cheap repeatable path,
+call a model only where reading is genuinely required, pin the response format. The spike turned
+that preference into evidence.
 
-**Fortier's stated work authorisation does not support the job she is seeking.** Her CV says
-"eligible to work in the United States under TN status", and she is a clinical cardiologist looking
-for clinical roles. **TN status for physicians is limited to teaching and/or research**; direct
-patient care is permitted only as incidental to those. For clinical practice she would need H-1B.
+## Tradeoffs
 
-That matters because every job in the pack carries `visaSponsorship: {h1b, j1Waiver, tn}`. Read her
-claim at face value and she passes the visa gate; read it correctly and she fails on every job that
-will not sponsor H-1B.
+**Letting the model say "I don't know."** A forced schema makes it populate every required field, so
+an enum of `certified | eligible | none` manufactures a confident answer for exactly the CV where
+the honest one is "ask the physician". Status is part of the output, and **only `document` is
+required** — so when I uploaded your assessment brief by mistake, the model could legally return
+nothing rather than invent a profile from it. It returned 121 bytes saying what the file was.
 
-**I treat this as a flag for the physician, not a silent correction.** The profile shows what her CV
-said, marks it `ambiguous`, and asks the question.
+**The model reads; code counts.** Asked for years of independent practice, it answered **1**,
+reasoning *"through 2024"*. The CV says `Aug '23 – present`; on 4 Dec 2026 the answer is **3.3**. It
+does not know what day it is, and `minYearsExperience` is a hard gate, so that error silently
+removes a band of jobs. It now reports *dates*; `lib/derive.ts` does the arithmetic.
+`scripts/check-dates.ts` is the regression test.
 
----
+**Hard gates versus soft score — and a third category I did not expect.** Running the matcher on
+real data, Montes Vega was eligible for **zero of twelve**, because he holds a New Jersey licence
+and no job requires one. True, and useless. **Barriers differ by who can remove them:** a state
+licence is something the physician can obtain in months; visa sponsorship only the employer can
+offer. A to-do and a wall should not render the same way, so licences became `obtainable`.
 
-## 2. Profile design
+**Provider.** Local models are materially worse at recognising that *"fellowship exposure only; not
+a current practice focus"* negates a skill — that is reading, not pattern matching. OpenAI has the
+strictest schema guarantee. **I chose Gemini because it takes the PDF directly with native document
+vision**, and Montes Vega's CV is two-column, where ordinary text extraction scrambles reading
+order. That PDF input composes with schema enforcement is undocumented, so I verified it before
+relying on it.
 
-**The rule I worked to: every field exists because a field in `jobs.json` consumes it, or because
-the physician has to confirm it.** Nothing is in the profile because CVs happen to contain it. That
-rule decided both what is in and what is out.
+**Where code runs.** Extraction is server-side because `GEMINI_API_KEY` must not reach the browser.
+Matching is client-side because it is a pure function over data already there — so a correction
+re-ranks the list as you type.
 
-**Each field carries a status, not a confidence score.** `extracted`, `inferred`, `ambiguous`,
-`disclaimed`, `missing`. A single 0–1 number collapses three different problems into one and asks
-the physician the wrong question — "are you sure?" instead of "your CV disclaims this, did you mean
-to claim it?" / "we read this two ways" / "this section was blank."
+## What I chose not to build
 
-**Every field also carries the verbatim line it came from.** Showing a physician where a value was
-read builds more trust than a percentage does.
+An **eval harness** — two assertion scripts and hand-checked fixtures caught every defect I found.
+**PostHog**, since a console logger is allowed. **Auth and persistence.** **OCR for scanned PDFs.**
+And **asynchronous extraction**, which I believe is the right answer and ran out of time for.
 
-Three specific calls:
+## Measuring success
 
-- **`disclaimed` sits on the individual skill, not the skills block**, because Fortier's cath claim
-  sits inside a list where everything else is genuine.
-- **Two experience numbers, not one.** `minYearsExperience` in `jobs.json` never says whether
-  residency counts, and Montes Vega reads as 2.5 years post-training or 6 including it. One number
-  silently picks an answer; two make the assumption visible.
-- **`trainingCompletionDate`.** Without it Brooks is a 4% match on everything — accurate and
-  useless. With it he is "not eligible yet, and here is what changes in June 2027."
+Three events, chosen to reveal failure rather than success:
 
-**Identity (name, email, phone) is a separate object.** Matching never reads it and analytics never
-logs it.
+1. **Which fields the physician corrects, by name.** A field corrected often is a schema or prompt
+   defect, not a user error.
+2. **Whether anyone opens a job in the "within reach" band.** If not, the obtainable/wall
+   distinction is a story I like rather than one that helps.
+3. **Extraction time and outcome**, including failures — see below.
 
-**Left out: medical school, degree dates, publications, memberships, teaching, references.** No job
-field consumes any of them, so extracting them means holding more personal data than the product can
-act on.
+**A measurement that changed my mind twice.** Extraction takes 3–10 minutes per CV. I assumed
+hidden reasoning tokens, logged usage, and found **`total_thought_tokens: 0`** — so I concluded the
+reasoning lever was useless. **The next CV returned 1,049.** Across the set, elapsed time tracks
+*total generated tokens, thinking included*, at roughly nine a second. So lowering the reasoning
+level would genuinely cut time on documents where the model thinks, by about 40% on that one. I
+left it at the default anyway, because **the CV it thought hardest about is the one where
+comprehension mattered most** — spotting a section header with nothing under it, and reading "US"
+as ultrasound rather than United States. The lever is real; the trade is bad. The honest fix is
+architectural: **the upload should not block.** Caching every response makes re-runs free and the
+demo reproducible, but that is a mitigation, not the fix.
 
----
+The first conclusion was drawn from one sample, and the second CV falsified it. Worth saying
+plainly, because the same mistake in a match gate would not announce itself this politely.
 
-## 3. Inspiration
+Also measured, and undocumented: the free tier is **20 requests a day and failed requests count**
+— 24 requests, 0 output tokens, mostly 503s. An early five-attempt retry spent a whole day's
+allowance confirming a model was down. The retry budget is now one, and a daily-quota 429 is never
+retried.
 
-**[OPEN]** *Where did I look, what did I borrow, what did I deliberately leave out?*
-
-Honest starting point: the deterministic-first pattern in my own allergen system — try the cheap,
-repeatable path first and call a model only where it is actually needed, with the response format
-pinned and the feature documented as a prompt-injection sink. *[expand or replace]*
-
----
-
-## 4. Tradeoffs
-
-**Letting the model say "I don't know."** A forced schema makes the model populate every required
-field, so an enum of `certified | eligible | none` manufactures a confident answer for exactly the
-CV where the honest answer is "ask the physician". Google's own docs warn output can be
-"schema-compliant but semantically incorrect". **I made the status part of what the model returns**,
-so uncertainty is a valid answer rather than one the schema forbids.
-
-**Hard gates versus scoring everything.** I split eligibility from fit. Licence, board requirement,
-visa pathway and minimum years are pass/fail; specialty, skills, procedures, languages and location
-are weighted. The gates encode months of external process that enthusiasm does not shorten — and a
-gate failure writes its own sentence: *"needs an active New York licence; you hold New Jersey."*
-
-**Which model provider.** I weighed four. **Ollama locally** — free and I have used it, but small
-local models are materially worse at the comprehension this needs; recognising that "fellowship
-exposure only; not a current practice focus" *negates* a skill is reading, not pattern matching.
-**OpenAI** has the strictest schema guarantee of the three hosted options. **Claude** is strong at
-exactly this kind of nuanced extraction. **I chose Gemini** for three reasons: a free key with no
-billing setup, it is the provider the brief points at, and — the one that actually decided it — it
-takes the PDF directly with native document vision rather than needing text extracted first.
-
-That last point is specific to this data. **Montes Vega's CV is two-column**, and ordinary PDF text
-extraction interleaves the columns and scrambles the reading order. I confirmed that happens on his
-file. Native document input handles the layout instead of fighting it.
-
-**The extraction call sits behind one function** so the provider is swappable in an afternoon,
-which is the same seam I used in a previous project — an interface with one implementation behind it.
-
-**A plain UI.** `[OPEN — justify properly]` Short version: I have to be able to modify any part of
-this live, so I spent the complexity budget on extraction and matching rather than on the interface.
-
----
-
-## 5. What I decided not to build
-
-**[OPEN]**
-
-Candidates: an eval harness, PostHog (a console logger is explicitly allowed), authentication,
-persistence beyond the session, handling scanned/OCR PDFs. *[pick, and say why for each]*
-
----
-
-## 6. Measuring success
-
-**[OPEN — this is the next decision to make.]**
-
-Needs: how the match % is actually computed, where it can go wrong, and which three analytics events
-I chose and why.
-
-Starting thought: pick the three events that reveal **failure**, not success. Whether the physician
-trusted the extraction enough to leave it alone is more informative than whether an upload completed.
-
-One known gap worth stating: **`jobs.json` models `visaSponsorship.j1Waiver` as a boolean but does
-not record whether the practice site is in a HPSA/MUA/MUP.** For a J-1 waiver physician the shortage
-designation is as hard a gate as the sponsorship flag — a willing employer outside a designated area
-still cannot take them. Montes Vega's "Underserved ok" is him signalling that he knows this. The job
-schema cannot currently express it.
-
----
-
-## 7. With more time
-
-**[OPEN]**
-
-*Another day? Another week?*
-
----
+One gap in `jobs.json` worth naming: `visaSponsorship.j1Waiver` is a boolean, but nothing records
+whether the practice site sits in a **HPSA/MUA/MUP**. For a J-1 waiver physician that designation is
+as hard a gate as the sponsorship flag. Montes Vega's *"Underserved ok"* is him telling you he knows
+this, and the schema cannot express it.
 
 ## Edge cases and bad input
 
-**[OPEN]** *Scanned PDFs, non-physician CVs, missing fields, prompt injection hidden in a CV.*
+The route checks **magic bytes, not `Content-Type`**, because the browser reports type from the file
+extension. A valid PDF that is not a CV is declined by the schema gate. **A failed call and an empty
+CV never share a rendering** — which matters because `cv-03` genuinely has an empty `Licensure:`
+section, and *"we couldn't read this"* must not look like *"this was blank"*.
 
-Note: I checked the three supplied PDFs for hidden instructions — document metadata, content streams
-for the invisible-text render operator, and the full extracted text. **There are none**, so this is
-a design answer rather than something present in the sample data. *[write the design answer]*
+I checked all three PDFs for hidden instructions — metadata, content streams for the invisible-text
+operator, and the extracted text. There are none, so prompt injection is a design answer rather than
+something present in the data: the CV is untrusted input, output is validated against a schema, and
+nothing read from a CV is ever followed as an instruction.
 
----
+## With more time
 
-## Privacy and shipping safely
+**A day:** asynchronous extraction. Editable licences — the single correction that moves the most
+jobs. Proficiency on languages: the CV says *"Port. (some)"* and my schema dropped the qualifier,
+which is the same mistake `disclaimed` exists to prevent, one field over.
 
-**[OPEN]** *What must be in place before real physicians use this, and what would my first small PR
-into a production codebase look like?*
-
-Already structural: identity is held apart from the matching profile and is not logged in analytics.
-
----
+**A week:** flag only the corrections that would change the result. `scripts/what-if.ts` already
+computes this. A review step that flags eighteen fields equally asks for eighteen units of
+attention when three of them move the needle.
 
 ## AI tools used
 
-**[OPEN — required by the brief: note which tools, and share 1–2 prompts or moments where I steered
-or corrected the AI.]**
+Claude for pairing and research throughout; Gemini 3.8 Flash for extraction at runtime.
+
+**Two places I corrected it rather than accepted it.**
+
+1. **The date.** It returned `yearsIndependentPractice: 1`, status `inferred`, with a plausible
+   note — wrong by 2.3 years on a hard gate. I did not reword the prompt to try harder. I took the
+   question away from it. The prompt's first rule is now: *"NEVER compute a duration or a number of
+   years. Report the DATES. Code does the arithmetic, because code knows today's date and you do
+   not."*
+
+2. **The schema's `required` list.** My first instinct was to require every field. That would have
+   left no legal way to decline a document that is not a CV — the only permitted answer would have
+   been an invented profile. Making `document` the only required field is what let it return 121
+   bytes and name the file for what it was.

@@ -36,15 +36,15 @@ for (const { data } of cached) {
   );
 
   const matches = matchJobs(profile, jobs);
-  const counts = { yes: 0, obtainable: 0, unknown: 0, no: 0 };
+  const counts: Record<string, number> = { yes: 0, obtainable: 0, later: 0, unknown: 0, no: 0 };
   for (const m of matches) counts[m.eligible]++;
   console.log(
-    `\n${counts.yes} eligible now · ${counts.obtainable} within reach · ` +
+    `\n${counts.yes} eligible now · ${counts.obtainable} within reach · ${counts.later} not yet · ` +
       `${counts.unknown} needs a question answered · ${counts.no} not eligible\n`,
   );
 
   for (const m of matches) {
-    const mark = { yes: ' OK ', obtainable: 'NEAR', unknown: ' ?? ', no: ' -- ' }[m.eligible];
+    const mark = { yes: ' OK ', obtainable: 'NEAR', later: 'WAIT', unknown: ' ?? ', no: ' -- ' }[m.eligible];
     console.log(`[${mark}] ${String(m.score).padStart(3)}%  ${m.job.id}  ${m.job.title} (${m.job.location.state})`);
 
     // Only print the gates that are doing work. A pass needs no explanation.

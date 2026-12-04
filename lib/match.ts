@@ -69,7 +69,14 @@ export type Job = {
 // 'obtainable': board certification is arguably the same shape but sits on an exam
 // cycle that can be a year out, and calling that "obtainable" would make almost
 // everything obtainable and the distinction would stop meaning anything.
-export type GateOutcome = 'pass' | 'fail' | 'unknown' | 'depends' | 'obtainable';
+// 'later' came out of running Brooks. He is a PGY-3 who finishes in June 2027, so
+// EVERY job failed on training and all twelve landed under "Not eligible — a
+// requirement here is not one effort can change." The gate's own sentence said the
+// opposite: "this is not a permanent barrier, it is a date."
+//
+// The UI was contradicting itself in front of the physician. A known date is not a
+// wall, and "not yet" is the entire product answer for a resident.
+export type GateOutcome = 'pass' | 'fail' | 'unknown' | 'depends' | 'obtainable' | 'later';
 
 export type GateResult = {
   gate: 'licence' | 'board' | 'visa' | 'experience' | 'training';
@@ -84,7 +91,7 @@ export type GateResult = {
 
 export type JobMatch = {
   job: Job;
-  eligible: 'yes' | 'obtainable' | 'unknown' | 'no';
+  eligible: 'yes' | 'obtainable' | 'later' | 'unknown' | 'no';
   gates: GateResult[];
   /** 0-100 fit, only meaningful once eligibility is settled. */
   score: number;
@@ -246,14 +253,20 @@ function visaGate(p: Profile, job: Job): GateResult {
 function trainingGate(p: Profile): GateResult | null {
   if (p.inTraining?.value !== true) return null;
   const done = p.trainingCompletionDate?.value;
-  return {
-    gate: 'training',
-    outcome: 'fail',
-    reason: done
-      ? `You are still in training until ${done}. This is not a permanent barrier, it is a date.`
-      : `You are still in training. Add your expected completion date to see what opens up and when.`,
-    blockedUntil: done ?? undefined,
-  };
+  // A date is 'later'. No date at all is 'unknown', because then we genuinely
+  // cannot tell them when -- and asking for it is the most useful thing we can do.
+  return done
+    ? {
+        gate: 'training',
+        outcome: 'later',
+        reason: `You are in training until ${done}. Not a barrier, a date.`,
+        blockedUntil: done,
+      }
+    : {
+        gate: 'training',
+        outcome: 'unknown',
+        reason: `You are still in training. Add your expected completion date and we can show you what opens up, and when.`,
+      };
 }
 
 function experienceGate(p: Profile, job: Job): GateResult {
@@ -274,12 +287,19 @@ function experienceGate(p: Profile, job: Job): GateResult {
 
   // THE FORK. This is why two numbers are stored rather than one.
   if (passIncl) {
+    // A resident has NO independent practice, which is not the same as two
+    // numbers disagreeing. Printing "counting only independent practice, null"
+    // leaked a JavaScript value into a sentence a physician reads.
+    const independentPart =
+      indep === null
+        ? `all of yours is training so far`
+        : `counting only independent practice, ${indep}`;
     return {
       gate: 'experience',
       outcome: 'depends',
       reason:
-        `This post asks for ${need} years, and does not say whether residency counts. ` +
-        `Counting training you have ${incl}; counting only independent practice, ${indep}. ` +
+        `This post asks for ${need} years and does not say whether residency counts. ` +
+        `You have ${incl} including training, and ${independentPart}. ` +
         `Worth asking the employer which they mean.`,
     };
   }
@@ -287,7 +307,7 @@ function experienceGate(p: Profile, job: Job): GateResult {
   return {
     gate: 'experience',
     outcome: 'fail',
-    reason: `This post needs ${need} years. You have ${indep ?? incl} even counting training.`,
+    reason: `This post needs ${need} years. You have ${incl ?? indep ?? 0} even counting training.`,
   };
 }
 
@@ -300,7 +320,13 @@ function score(p: Profile, job: Job): { score: number; reasons: string[] } {
   if (spec && norm(job.specialty) === spec) {
     const sub = norm(p.subspecialty?.value ?? '');
     const jobSub = norm(job.subspecialty ?? '');
-    if (!jobSub || sub === jobSub) {
+    // Containment, not equality. Fortier's CV says "Noninvasive Cardiology /
+    // Echocardiography" and job-001 says "Noninvasive Cardiology". Exact string
+    // comparison called those a partial match and docked her half the specialty
+    // weight on the single best-fitting job in the set. CVs write subspecialties
+    // the long way; postings write them the short way.
+    const subMatches = !jobSub || sub === jobSub || sub.includes(jobSub) || jobSub.includes(sub);
+    if (subMatches) {
       total += WEIGHTS.specialty;
       reasons.push(`Specialty matches (${job.specialty}).`);
     } else {
@@ -355,21 +381,24 @@ export function matchJobs(profile: Profile, jobs: Job[]): JobMatch[] {
         experienceGate(profile, job),
       ].filter((g): g is GateResult => g !== null);
 
-      const failed = gates.some((g) => g.outcome === 'fail');
-      const obtainable = gates.some((g) => g.outcome === 'obtainable');
-      const unsure = gates.some((g) => g.outcome === 'unknown' || g.outcome === 'depends');
+      // Most-blocking wins. A wall beats a date; a date beats a question; a
+      // question beats an errand.
+      const has = (o: GateOutcome) => gates.some((g) => g.outcome === o);
+      const eligible = has('fail')
+        ? ('no' as const)
+        : has('later')
+          ? ('later' as const)
+          : has('unknown') || has('depends')
+            ? ('unknown' as const)
+            : has('obtainable')
+              ? ('obtainable' as const)
+              : ('yes' as const);
 
       const { score: s, reasons } = score(profile, job);
 
       return {
         job,
-        eligible: failed
-          ? ('no' as const)
-          : obtainable
-            ? ('obtainable' as const)
-            : unsure
-              ? ('unknown' as const)
-              : ('yes' as const),
+        eligible,
         gates,
         score: s,
         scoreReasons: reasons,
@@ -379,7 +408,7 @@ export function matchJobs(profile: Profile, jobs: Job[]): JobMatch[] {
       // Eligible first, then the ones we are unsure about, then the rest.
       // Within each band, by fit. A physician should never have to scroll past
       // ten jobs they cannot take to find one they can.
-      const rank = { yes: 0, obtainable: 1, unknown: 2, no: 3 };
+      const rank = { yes: 0, obtainable: 1, later: 2, unknown: 3, no: 4 };
       return rank[a.eligible] - rank[b.eligible] || b.score - a.score;
     });
 }
