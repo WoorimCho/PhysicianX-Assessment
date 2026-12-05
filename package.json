@@ -8,7 +8,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "cache:clear": "tsx scripts/clear-cache.ts",
-    "check": "tsx scripts/check-dates.ts && tsx scripts/check-match.ts"
+    "check": "tsx scripts/check-dates.ts && tsx scripts/check-robustness.ts && tsx scripts/check-match.ts"
   },
   "license": "UNLICENSED",
   "dependencies": {

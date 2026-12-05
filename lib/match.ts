@@ -140,19 +140,38 @@ type Profile = {
   yearsIncludingTraining?: DerivedYears;
 };
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+// ------------------------------------------------- coercion at the boundary
+//
+// SCHEMA ENFORCEMENT IS A CONTRACT WITH A MODEL, NOT A TYPE SYSTEM.
+//
+// The reply arrives as parsed JSON and nothing has validated it into Field<T>.
+// Google's own docs warn that output can be "schema-compliant but semantically
+// incorrect"; it can also simply be the WRONG TYPE -- a string where an array was
+// declared. Four of those crashed this matcher outright (see
+// scripts/check-robustness.ts), and a crash is a blank screen, which is the worst
+// of the three outcomes this app works to keep apart: a failed read must never
+// look like an empty CV.
+//
+// So every read of a model-supplied value goes through one of these. A wrong type
+// degrades to "we don't know" instead of throwing.
+
+const asText = (v: unknown): string => (typeof v === 'string' ? v : '');
+const asList = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+
+const norm = (s: unknown) => asText(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 /** Overlap, ignoring anything the CV disclaimed. */
 function claimOverlap(
-  claims: { name: string; disclaimed: boolean }[] | null | undefined,
+  claims: unknown,
   wanted: string[],
 ): { hits: string[]; ignored: string[] } {
+  const list = asList<{ name?: unknown; disclaimed?: unknown }>(claims);
   const hits: string[] = [];
   const ignored: string[] = [];
   for (const w of wanted) {
     const target = norm(w);
-    const found = (claims ?? []).find(
-      (c) => norm(c.name).includes(target) || target.includes(norm(c.name)),
+    const found = list.find(
+      (c) => c && (norm(c.name).includes(target) || (!!norm(c.name) && target.includes(norm(c.name)))),
     );
     if (!found) continue;
     // THE SINGLE MOST IMPORTANT LINE IN THIS FILE.
@@ -196,9 +215,9 @@ function specialtyGate(p: Profile, job: Job): GateResult {
 }
 
 function licenceGate(p: Profile, job: Job): GateResult {
-  const held = p.licenses?.value;
+  const held = asList<{ jurisdiction?: unknown; status?: unknown }>(p.licenses?.value);
 
-  if (!held || held.length === 0) {
+  if (held.length === 0) {
     return {
       gate: 'licence',
       outcome: 'unknown',
@@ -209,8 +228,8 @@ function licenceGate(p: Profile, job: Job): GateResult {
     };
   }
 
-  const active = held.filter((l) => l.status === 'active').map((l) => l.jurisdiction);
-  const pending = held.filter((l) => l.status === 'pending').map((l) => l.jurisdiction);
+  const active = held.filter((l) => l?.status === 'active').map((l) => asText(l?.jurisdiction)).filter(Boolean);
+  const pending = held.filter((l) => l?.status === 'pending').map((l) => asText(l?.jurisdiction)).filter(Boolean);
 
   if (job.requiredLicenses.some((r) => active.includes(r))) {
     return { gate: 'licence', outcome: 'pass', reason: `You hold an active ${job.requiredLicenses.find((r) => active.includes(r))} licence.` };
@@ -409,14 +428,14 @@ function score(p: Profile, job: Job): { score: number; reasons: string[] } {
     }
   }
 
-  const prefs = (p.preferredLocations?.value ?? []).map(norm);
+  const prefs = asList<unknown>(p.preferredLocations?.value).map(norm).filter(Boolean);
   if (prefs.length) {
     const hit = prefs.some((x) => x === norm(job.location.state) || x.includes(norm(job.location.city)) || norm(job.location.state) === x);
     if (hit) { total += WEIGHTS.location; reasons.push(`${job.location.city}, ${job.location.state} is on your preferred list.`); }
   }
 
   if (job.preferredLanguages.length) {
-    const spoken = (p.languages?.value ?? []).map(norm);
+    const spoken = asList<unknown>(p.languages?.value).map(norm);
     const hits = job.preferredLanguages.filter((l) => spoken.includes(norm(l)));
     total += WEIGHTS.languages * (hits.length / job.preferredLanguages.length);
     if (hits.length) reasons.push(`Speaks ${hits.join(', ')}.`);
