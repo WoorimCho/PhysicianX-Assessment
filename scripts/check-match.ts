@@ -13,15 +13,28 @@ import { loadJobs } from '../lib/jobs';
 
 const jobs = loadJobs();
 
-const cached = fs
-  .readdirSync('.cache')
-  .filter((f) => f.endsWith('.json'))
-  .map((f) => ({ file: f, data: JSON.parse(fs.readFileSync(`.cache/${f}`, 'utf8')) }))
-  .filter((c) => c.data.identity); // skip the gate response and the old spike entry
+// SKIP, DO NOT FAIL.
+//
+// .cache/ is gitignored, so a fresh clone has no directory at all -- readdirSync
+// threw ENOENT before the empty check below could run. Found by actually cloning
+// into a temp folder, which is also where `tsx` turned out never to be a
+// dependency.
+//
+// A check that needs optional data has no business failing the suite over its
+// absence. `npm run check` is in the README, and a reviewer who has not uploaded
+// a CV yet should see "nothing to check here", not a stack trace.
+const cached = !fs.existsSync('.cache')
+  ? []
+  : fs
+      .readdirSync('.cache')
+      .filter((f) => f.endsWith('.json'))
+      .map((f) => ({ file: f, data: JSON.parse(fs.readFileSync(`.cache/${f}`, 'utf8')) }))
+      .filter((c) => c.data.identity); // skips the not-a-CV gate response
 
 if (cached.length === 0) {
-  console.error('No extracted profiles in .cache/ yet. Upload a CV first.');
-  process.exit(1);
+  console.log('\nNo extracted profiles cached yet, so there is nothing to match against.');
+  console.log('Upload a CV at http://localhost:3000 and run this again.\n');
+  process.exit(0);
 }
 
 for (const { data } of cached) {
