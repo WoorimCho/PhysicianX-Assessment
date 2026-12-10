@@ -10,6 +10,7 @@
 import { extractProfile } from '@/lib/extract';
 import { deriveYears } from '@/lib/derive';
 import { loadJobs } from '@/lib/jobs';
+import { track, countStatuses } from '@/lib/analytics';
 
 export const runtime = 'nodejs';
 
@@ -72,6 +73,7 @@ export async function POST(req: Request) {
     // than the wrong document.
     const doc = profile.document as { isPhysicianCV?: boolean; appearsToBe?: string } | undefined;
     if (doc?.isPhysicianCV === false) {
+      track({ name: 'cv_extracted', ms, cached, isPhysicianCV: false, statuses: {} });
       return Response.json(
         {
           notACV: true,
@@ -85,6 +87,14 @@ export async function POST(req: Request) {
     // The model gave us dates. Code turns them into years, because code knows
     // what day it is.
     const derived = deriveYears(profile as never);
+
+    track({
+      name: 'cv_extracted',
+      ms,
+      cached,
+      isPhysicianCV: true,
+      statuses: countStatuses(profile),
+    });
 
     // The jobs go to the browser WITH the profile, and matching happens there.
     //

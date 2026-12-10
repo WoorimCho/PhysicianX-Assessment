@@ -17,6 +17,7 @@ import { useMemo, useState } from 'react';
 import Review, { type Profile } from './components/Review';
 import Matches from './components/Matches';
 import { matchJobs, type Job } from '@/lib/match';
+import { track } from '@/lib/analytics';
 
 export default function Home() {
   const [file, setFile] = useState<File | null>(null);
@@ -36,6 +37,14 @@ export default function Home() {
   );
 
   function onEdit(key: string, value: unknown) {
+    // The field NAME and the status it had, never what they typed. A field
+    // corrected often is a schema defect, not a user error.
+    track({
+      name: 'field_corrected',
+      field: key,
+      previousStatus: profile?.[key]?.status ?? 'unknown',
+    });
+
     setProfile((p) =>
       p
         ? {
@@ -75,6 +84,13 @@ export default function Home() {
       setProfile(json.profile);
       setJobs(json.jobs);
       setMeta(json._meta);
+
+      // Fired once per upload, not on every keystroke: the question is whether a
+      // physician ever sees a job they could take, not how often React renders.
+      const shown = matchJobs(json.profile, json.jobs);
+      const bands: Record<string, number> = {};
+      for (const m of shown) bands[m.eligible] = (bands[m.eligible] ?? 0) + 1;
+      track({ name: 'matches_shown', bands, topScore: shown[0]?.score ?? 0 });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {

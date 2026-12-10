@@ -9,6 +9,12 @@ the review step from a form into the point of the exercise. I then wrote a throw
 three unknowns before building, the one that mattered being whether the model would really use a
 status field or just mark everything "extracted".
 
+**More than half the time went before any application code existed.** The brief arrived at 11:23 and
+the first line of app code was committed at 16:41 - roughly five hours of reading, clinical
+research, profile design and that spike, against four on the app itself. Nine hours elapsed in
+total, a little over the eight suggested. **The first commit in this repo is the spike, not the
+app**, which is the clearest evidence I can offer that the planning actually happened.
+
 ## Profile design
 
 **Every field exists because `jobs.json` consumes it, or because the physician must confirm it.**
@@ -48,10 +54,9 @@ not render the same way, so licences became `obtainable`. Specialty is a hard ga
 reason: no date makes an emergency physician a cardiologist.
 
 **Gemini, for native PDF vision.** Montes Vega's CV is two-column, where text extraction scrambles
-reading order. That this composes with schema enforcement is undocumented, so I verified it before
-relying on it. Two things followed that I had not planned: it reads a **scan with zero extractable
-text** correctly, and it never saw the hidden instructions I planted in a test CV — though plain
-text extraction reads every one of them.
+reading order. That this composes with schema enforcement is undocumented, so I verified it first.
+Two things followed that I hadn't planned: it reads a **scan with zero extractable text**, and it
+never saw the hidden instructions I planted in a test CV — though text extraction reads all of them.
 
 ## What I chose not to build
 
@@ -61,10 +66,24 @@ extraction**, which is the right answer and which I ran out of time for.
 
 ## Measuring success
 
-Three events, chosen to reveal failure rather than success: **which fields get corrected, by name**
-(a field corrected often is a schema defect, not a user error); **whether anyone opens a "within
-reach" job** (if not, the obtainable/wall distinction is a story I like rather than one that helps);
-and **extraction time and outcome**.
+**How the match % works.** It only runs after the gates have decided eligibility, so it never
+decides whether someone can take a job - only the order. It is a weighted sum: subspecialty 20,
+skills 35, procedures 25, location 12, languages 8, with skills and procedures scored as a fraction
+of what the posting asked for. Disclaimed claims are excluded.
+
+**Where it goes wrong.** It rewards vocabulary. A physician who writes "TTE" where the posting says
+"transthoracic echocardiography" scores nothing on that line, and matching by containment only
+catches some of that. It cannot tell a procedure performed weekly from one performed once in
+training. And a 0% fit usually means the posting asked for nothing this physician happened to list,
+which is not the same as a bad fit.
+
+**Three events, logged in `lib/analytics.ts`**, chosen to reveal failure rather than success.
+`cv_extracted` - how long, and how many fields came back uncertain, because "returned a profile"
+and "returned a profile worth trusting" are different. `field_corrected` - **the most useful of the
+three**, because a field corrected often is a schema defect rather than a user error.
+`matches_shown` - the band counts, because if physicians routinely see zero eligible and zero within
+reach then the flow has failed however good the extraction was. **None of them carries identity:**
+field names, counts and durations only.
 
 **A measurement I got wrong three times.** I assumed hidden reasoning, logged usage, found
 `total_thought_tokens: 0`, and concluded the lever was dead. The next CV returned 1,049. Four runs
@@ -77,10 +96,21 @@ is why the gates have assertion scripts and the latency did not.
 
 Magic bytes, not `Content-Type`, because the browser reports type from the file extension. A valid
 PDF that is not a CV is declined rather than guessed at. **A failed call and an empty CV never share
-a rendering** — which matters because `cv-03` really does have an empty `Licensure:` section. And
-**schema enforcement is a contract with a model, not a type system**: four plausible wrong-type
-replies crashed the matcher outright, so every model-supplied value is now coerced at the boundary
-and degrades to "unknown" instead of a blank screen.
+a rendering** — `cv-03` really does have an empty `Licensure:` section. And **schema enforcement is
+a contract with a model, not a type system**: four plausible wrong-type replies crashed the matcher,
+so every model-supplied value is coerced at the boundary and degrades to "unknown".
+
+## Privacy, and the first PR
+
+Identity is a separate object: matching never reads it and analytics never logs it. Before real
+physicians use this, **the response cache has to go** - it is plaintext profiles on disk, name,
+phone, licences and immigration status, keyed by a hash of the CV. A 7-day expiry and a
+`cache:clear` command are mitigations, not a retention policy; a profile belongs in the physician's
+own record, encrypted, deleted on request.
+
+**My first PR into a production codebase would be the smallest one that unblocks everything else:
+move extraction off the request path.** Nothing can ship while the upload holds a connection open
+for minutes.
 
 ## With more time
 
