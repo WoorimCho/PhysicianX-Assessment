@@ -29,7 +29,12 @@ AGENTS.md
 
 # the long working version, kept out of the submission
 NOTES.full.md
-"test-fixtures/cv-05-scanned-no-text-layer.pdf" 
+# PhysicianX's own sample CVs, rasterised and truncated for testing.
+# Their material, not mine, and this repo is public. Kept local only.
+# (The earlier entry here was quoted, which gitignore reads literally,
+#  so it matched nothing and a later `git add -A` swept both back in.)
+test-fixtures/cv-05-scanned-no-text-layer.pdf
+test-fixtures/cv-06-truncated.pdf
 
 # personal prep, not part of the submission
 WALKTHROUGH.md
