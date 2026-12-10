@@ -80,6 +80,78 @@ function needsAttention(key: string, p: Profile): boolean {
 const BOOLEAN_FIELDS = new Set(['inTraining']);
 
 /**
+ * LICENCES ARE EDITABLE, AND THEY ARE THE ONLY LIST THAT IS.
+ *
+ * Brooks's CV has a "Licensure:" heading with nothing under it, so the gate says
+ * "this may mean none were listed rather than none are held - please confirm".
+ * Until this existed, the review step asked a question the physician could not
+ * answer, on the field that moves more jobs than any other.
+ *
+ * Skills, procedures and languages stay read-only on purpose. They move the
+ * score; licences move the BANDS - whether a job is reachable at all - so this is
+ * where the editing budget goes.
+ */
+const LICENCE_STATUSES = ['active', 'pending', 'inactive'] as const;
+
+function LicenceEditor({
+  value,
+  onChange,
+}: {
+  value: unknown;
+  onChange: (next: Licence[]) => void;
+}) {
+  const list: Licence[] = Array.isArray(value) ? (value as Licence[]) : [];
+
+  const patch = (i: number, change: Partial<Licence>) =>
+    onChange(list.map((l, j) => (j === i ? { ...l, ...change } : l)));
+
+  return (
+    <div>
+      {list.length === 0 && (
+        <div className="note" style={{ marginTop: 0 }}>
+          None found on your CV. If you hold one, add it - it is the single thing most likely to
+          change which jobs are open to you.
+        </div>
+      )}
+
+      {list.map((l, i) => (
+        <div className="row" key={i} style={{ marginTop: '.4rem' }}>
+          <input
+            type="text"
+            aria-label="State or province"
+            placeholder="NY"
+            value={l.jurisdiction ?? ''}
+            // Two-letter codes, because that is what jobs.json requiredLicenses
+            // holds. Normalising here means "ny" matches "NY" without the matcher
+            // having to care.
+            onChange={(e) => patch(i, { jurisdiction: e.target.value.toUpperCase().slice(0, 2) })}
+            style={{ width: '4.5rem', textTransform: 'uppercase' }}
+          />
+          <select value={l.status ?? 'active'} onChange={(e) => patch(i, { status: e.target.value })}>
+            {LICENCE_STATUSES.map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))}
+          </select>
+          <button type="button" onClick={() => onChange(list.filter((_, j) => j !== i))}>
+            Remove
+          </button>
+        </div>
+      ))}
+
+      <button
+        type="button"
+        style={{ marginTop: '.5rem' }}
+        onClick={() => onChange([...list, { jurisdiction: '', status: 'active' }])}
+      >
+        + Add a licence
+      </button>
+    </div>
+  );
+}
+
+/**
  * Enums get a dropdown, never a text box.
  *
  * boardStatus was a text input, and that made correcting it almost impossible:
@@ -164,6 +236,10 @@ function Editor({
         ))}
       </select>
     );
+  }
+
+  if (name === 'licenses') {
+    return <LicenceEditor value={v} onChange={(next) => onEdit(name, next)} />;
   }
 
   if (v === null || typeof v === 'string' || typeof v === 'number') {

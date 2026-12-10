@@ -57,12 +57,40 @@ export async function POST(req: Request) {
     );
   }
 
+  // FOUR WAYS AN UPLOAD CAN BE WRONG, AND FOUR DIFFERENT SENTENCES.
+  //
+  // Empty, renamed and truncated are different facts, and telling someone their
+  // empty file "is not a PDF, it may have been renamed" sends them looking for a
+  // problem they do not have. This is the same rule the review step follows: a
+  // failed read and a blank section never share a message.
+
+  if (cv.size === 0) {
+    return Response.json(
+      { error: `"${cv.name}" is empty - 0 bytes. The file may not have finished saving.` },
+      { status: 400 },
+    );
+  }
+
   const bytes = Buffer.from(await cv.arrayBuffer());
 
-  // Check magic bytes, not the Content-Type header. The browser reports type from
-  // the file extension, so a renamed .docx arrives claiming to be a PDF.
+  // Magic bytes, not the Content-Type header. The browser reports type from the
+  // file extension, so a renamed .docx arrives claiming to be a PDF.
   if (bytes.subarray(0, 5).toString('latin1') !== '%PDF-') {
-    return Response.json({ error: `"${cv.name}" is not a PDF. It may have been renamed.` }, { status: 415 });
+    return Response.json(
+      { error: `"${cv.name}" is not a PDF. The name says it is, but the file itself is not - it may have been renamed.` },
+      { status: 415 },
+    );
+  }
+
+  // A complete PDF ends with %%EOF. A valid header without one means the file was
+  // cut off mid-transfer or mid-save. Catching it HERE rather than at the model
+  // saves a request against a 20-a-day quota and gives a sentence the physician
+  // can act on, instead of whatever the API would have said.
+  if (!bytes.subarray(-2048).toString('latin1').includes('%%EOF')) {
+    return Response.json(
+      { error: `"${cv.name}" looks incomplete - the end of the file is missing. Try uploading it again.` },
+      { status: 400 },
+    );
   }
 
   try {

@@ -22,7 +22,12 @@ import { track } from '@/lib/analytics';
 export default function Home() {
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // Two shapes of failure, and they do not deserve the same words. A file we
+  // refused at the door (empty, renamed, truncated) is the physician's file being
+  // wrong. A failed extraction is OUR side failing on a file that was fine - and
+  // only that case needs "nothing below is missing", because only that case could
+  // be mistaken for a CV that was genuinely blank.
+  const [error, setError] = useState<{ message: string; rejected: boolean } | null>(null);
   const [notACV, setNotACV] = useState<{ appearsToBe: string; name: string } | null>(null);
 
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -89,7 +94,11 @@ export default function Home() {
         setNotACV({ appearsToBe: json.appearsToBe, name: json.name });
         return;
       }
-      if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
+      if (!res.ok) {
+        // 4xx means we refused the file. 5xx means extraction broke.
+        setError({ message: json.error ?? `HTTP ${res.status}`, rejected: res.status < 500 });
+        return;
+      }
 
       setProfile(json.profile);
       setJobs(json.jobs);
@@ -102,7 +111,7 @@ export default function Home() {
       for (const m of shown) bands[m.eligible] = (bands[m.eligible] ?? 0) + 1;
       track({ name: 'matches_shown', bands, topRankedScore: shown[0]?.score ?? 0 });
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError({ message: err instanceof Error ? err.message : String(err), rejected: false });
     } finally {
       setBusy(false);
     }
@@ -132,9 +141,14 @@ export default function Home() {
           "Licensure:" is a heading with nothing under it. */}
       {error && (
         <div className="banner error">
-          <strong>Could not read this CV.</strong>
-          <div className="note">{error}</div>
-          <div className="note">Nothing was extracted, so nothing below is missing. Try again.</div>
+          <strong>{error.rejected ? 'That file cannot be used.' : 'Could not read this CV.'}</strong>
+          <div className="note">{error.message}</div>
+          {!error.rejected && (
+            <div className="note">
+              Nothing was extracted, so nothing below is missing. This is our side failing, not your
+              CV. Try again.
+            </div>
+          )}
         </div>
       )}
 

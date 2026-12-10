@@ -84,3 +84,21 @@ input[type="text"] { font: inherit; padding: .35rem .5rem; border: 1px solid var
 
 select { font: inherit; padding: .3rem .4rem; border: 1px solid var(--line); border-radius: 5px; }
 label { font-size: .9rem; }
+
+/* ------------------------------------------------------------ narrow screens
+   Evidence lines are verbatim from a CV and run to 170+ characters, in a
+   monospace font, often with no space a browser is willing to break on. Without
+   this they push the page wider than the viewport, and horizontal scroll is the
+   layout failure people notice first. */
+.evidence, .value, .note { overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+  body { margin: 1rem auto 3rem; padding: 0 .9rem; font-size: .95rem; }
+  h1 { font-size: 1.35rem; }
+  h2 { margin-top: 1.5rem; }
+  .card { padding: .7rem .8rem; }
+  /* The badge sits beside the field name on a wide screen. On a phone it wraps
+     underneath rather than squeezing the label to nothing. */
+  .right { margin-left: 0; }
+  .score { font-size: .95rem; }
+}
