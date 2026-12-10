@@ -13,7 +13,7 @@
 // case -- a pure function over data already here, no secrets -- so it runs below,
 // and a correction re-ranks the jobs as you type instead of waiting on the server.
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import Review, { type Profile } from './components/Review';
 import Matches from './components/Matches';
 import { matchJobs, type Job } from '@/lib/match';
@@ -29,6 +29,12 @@ export default function Home() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [meta, setMeta] = useState<Record<string, unknown> | null>(null);
 
+  // Fields already reported as corrected, so the event fires ONCE each.
+  // onEdit runs on every keystroke, so without this, typing "Cardiology" logs ten
+  // events. The useful signal is WHICH fields the physician did not trust, not how
+  // many characters they typed - and a real collector would drown in the latter.
+  const corrected = useRef<Set<string>>(new Set());
+
   // Re-runs on every keystroke in the review step. It is a pure function over
   // data already in the browser, so this costs nothing and needs no round trip.
   const matches = useMemo(
@@ -39,11 +45,14 @@ export default function Home() {
   function onEdit(key: string, value: unknown) {
     // The field NAME and the status it had, never what they typed. A field
     // corrected often is a schema defect, not a user error.
-    track({
-      name: 'field_corrected',
-      field: key,
-      previousStatus: profile?.[key]?.status ?? 'unknown',
-    });
+    if (!corrected.current.has(key)) {
+      corrected.current.add(key);
+      track({
+        name: 'field_corrected',
+        field: key,
+        previousStatus: profile?.[key]?.status ?? 'unknown',
+      });
+    }
 
     setProfile((p) =>
       p
@@ -66,6 +75,7 @@ export default function Home() {
     setError(null);
     setNotACV(null);
     setProfile(null);
+    corrected.current.clear(); // a new CV is a new physician
 
     const body = new FormData();
     body.append('cv', file);
@@ -90,7 +100,7 @@ export default function Home() {
       const shown = matchJobs(json.profile, json.jobs);
       const bands: Record<string, number> = {};
       for (const m of shown) bands[m.eligible] = (bands[m.eligible] ?? 0) + 1;
-      track({ name: 'matches_shown', bands, topScore: shown[0]?.score ?? 0 });
+      track({ name: 'matches_shown', bands, topRankedScore: shown[0]?.score ?? 0 });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {

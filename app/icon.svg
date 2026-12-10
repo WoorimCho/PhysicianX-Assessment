@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="7" fill="#16181d"/>
+  <!-- a page -->
+  <rect x="8" y="6" width="13" height="17" rx="2" fill="#fafbfc"/>
+  <rect x="10.5" y="9.5" width="8" height="1.6" rx=".8" fill="#9aa3af"/>
+  <rect x="10.5" y="13" width="8" height="1.6" rx=".8" fill="#9aa3af"/>
+  <rect x="10.5" y="16.5" width="5" height="1.6" rx=".8" fill="#9aa3af"/>
+  <!-- the check that says a human confirmed it -->
+  <circle cx="22" cy="21" r="7" fill="#3f7d58"/>
+  <path d="M19 21.2l2.1 2.1 4-4.3" fill="none" stroke="#fff" stroke-width="2.1"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

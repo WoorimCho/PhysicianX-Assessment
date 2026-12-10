@@ -49,7 +49,14 @@ export type AnalyticsEvent =
       name: 'matches_shown';
       /** eligible now / within reach / not yet / needs an answer / not eligible. */
       bands: Counts;
-      topScore: number;
+      /**
+       * The score of the job sitting FIRST, which is not the highest score.
+       * The list ranks by reachability before fit, so a 65% she can actually
+       * take outranks a 92% blocked on visa sponsorship. That is deliberate:
+       * the number worth measuring is the best job a physician could act on,
+       * not the best one we could show them.
+       */
+      topRankedScore: number;
     };
 
 export function track(event: AnalyticsEvent): void {
